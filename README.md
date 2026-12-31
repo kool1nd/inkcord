@@ -23,7 +23,7 @@ inkcord/
 node server.js
 ```
 
-Open http://127.0.0.1:3000 — you’ll land on the login page.
+Open http://127.0.0.1:3000
 
 Paste your Discord **user token**. Check **Remember me for 30 days** (default) so the HttpOnly cookie persists and is refreshed on every visit. Uncheck it for a session-only cookie.
 
