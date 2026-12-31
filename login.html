@@ -5,45 +5,128 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Inkcord — Login</title>
   <link rel="icon" type="image/svg+xml" href="icon.svg">
-  <link rel="stylesheet" href="style.css">
   <style>
-    body { display: flex; align-items: center; justify-content: center; min-height: 100%; padding: 16px; }
-    #box { width: 100%; max-width: 420px; }
-    #box h1 { margin-bottom: 4px; }
-    #box p { opacity: .85; margin-bottom: 16px; }
-    label { display: block; margin-bottom: 6px; font-weight: bold; }
-    input[type="password"], input[type="text"] {
-      width: 100%; font: inherit; padding: 10px; border: 1px solid currentColor;
-      border-radius: 6px; background: transparent; color: inherit; margin-bottom: 12px;
+    * { box-sizing: border-box; }
+    html { min-height: 100%; }
+    body.login {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: #fff;
+      color: #000;
+      font: 16px/1.5 Arial, sans-serif;
     }
-    button[type="submit"] { width: 100%; min-height: 48px; }
-    #err { color: #c44; margin-top: 12px; min-height: 1.4em; }
-    .hint { font-size: .9em; opacity: .75; margin-top: 16px; line-height: 1.4; }
-    body.dark { background: #2b2d33; color: #eee; }
+    .login-shell { width: 100%; max-width: 380px; }
+    .login-brand {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 24px;
+      font-size: 22px;
+      font-weight: 700;
+    }
+    .login-brand img { display: block; }
+    .login #box {
+      padding: 28px;
+      border: 1px solid #000;
+      border-radius: 12px;
+      background: #fff;
+    }
+    .login #login-title {
+      margin: 0 0 4px;
+      font-size: 26px;
+      line-height: 1.2;
+    }
+    .login .login-intro { margin: 0 0 22px; }
+    .login #form > label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .login #token {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      border: 1px solid #000;
+      border-radius: 6px;
+      background: #fff;
+      color: #000;
+      font: inherit;
+    }
+    .login .remember-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 14px;
+      font-size: 14px;
+    }
+    .login .remember-row input { margin: 0; accent-color: #000; }
+    .login #form button {
+      width: 100%;
+      min-height: 44px;
+      margin-top: 20px;
+      border: 1px solid #000;
+      border-radius: 6px;
+      background: #000;
+      color: #fff;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .login #form button:disabled { opacity: .6; cursor: default; }
+    .login :focus-visible { outline: 2px solid #000; outline-offset: 3px; }
+    .login #err { margin: 12px 0 0; font-size: 14px; }
+    .login #err:empty { display: none; }
+    .login .hint {
+      margin: 18px 0 0;
+      padding-top: 12px;
+      border-top: 1px solid #000;
+      font-size: 12px;
+    }
+    @media (max-width: 420px) {
+      .login #box { padding: 22px; }
+    }
   </style>
 </head>
-<body>
-  <div id="box">
-    <h1>Inkcord</h1>
-    <p>Sign in with your Discord user token. It is stored only in an HttpOnly cookie on this device.</p>
-    <form id="form">
-      <label for="token">Discord user token</label>
-      <input id="token" type="password" autocomplete="off" spellcheck="false" required placeholder="Paste token here">
-      <button type="submit">Log in</button>
-    </form>
-    <p id="err" role="alert"></p>
-    <p class="hint">
-      How to get the token: open Discord in a browser → DevTools (F12) → Network tab →
-      reload → click any request to discord.com → Headers → Authorization.
-      Never share this token. Using a user token violates Discord’s Terms of Service.
-    </p>
-  </div>
+<body class="login">
+  <main class="login-shell">
+    <div class="login-brand">
+      <img src="icon.svg" alt="" width="40" height="40">
+      <span>Inkcord</span>
+    </div>
+    <section id="box" aria-labelledby="login-title">
+      <h1 id="login-title">Welcome</h1>
+      <p class="login-intro">Sign in to continue.</p>
+      <form id="form">
+        <label for="token">Discord user token</label>
+        <input id="token" type="password" autocomplete="off" spellcheck="false" required placeholder="Paste token here">
+        <button type="submit">Log in</button>
+      </form>
+      <p id="err" role="alert"></p>
+      <p class="hint">Keep your token private. Using a user token violates Discord’s Terms of Service.</p>
+      <p class="hint">
+        How to get User Token:<br>
+        Go to <a href="discord.com">discord.com</a> and log in.<br>
+        Press F12, Ctrl+Shift+I, or whatever keybind opens the inspector.<br>
+        Go to the "Application" tab and click the computer and the phone button in the top left (toggle device toolbar).<br>
+        In the left, go to local storage and open the https://discord.com tab under it.<br>
+        In the "Filter" / search bar at the top, type in token.<br>
+        It should just be "token" not "tokens".<br>
+        Note: You cannot directly copy paste the token unless you are careful. There are quotation marks.
+      </p>
+    </section>
+  </main>
   <script>
     (function () {
       // Match the app’s dark preference if present
       try {
         var p = JSON.parse(localStorage.getItem('inkcord_preferences') || '{}');
-        if (p.dark === 'dark') document.body.className = 'dark';
+        if (p.dark === 'dark') document.body.className = 'login dark';
       } catch (e) {}
 
       var form = document.getElementById('form');
