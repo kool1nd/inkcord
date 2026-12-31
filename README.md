@@ -42,9 +42,7 @@ Optional environment variables:
 - Server channels, message pagination, compose & send as your account
 - Profile dialogs, display settings, manual screen flash
 - **Light theme by default**; dark available in Settings
-- Shared theme styles between login and app
-- ⚙ gear button for Settings
-- Auth token stored **only** in HttpOnly cookies (never in `localStorage`)
+- Auth token stored only in HttpOnly cookies (never in `localStorage`)
 - Sliding 30-day cookie when “Remember me” is checked
 
 ## Important
