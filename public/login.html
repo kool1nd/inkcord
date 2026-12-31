@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inkcord — Login</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="login">
+  <div id="box">
+    <h1 class="inkcord-wordmark"><img src="icon.svg" alt="" width="32" height="32">Inkcord</h1>
+    <p>Sign in with your Discord user token. Credentials are stored only in HttpOnly cookies on this device.</p>
+    <form id="form">
+      <label for="token">Discord user token</label>
+      <input id="token" type="password" autocomplete="off" spellcheck="false" required placeholder="Paste token here">
+      <div class="remember-row">
+        <input id="remember" type="checkbox" checked>
+        <label for="remember">Remember me for 30 days</label>
+      </div>
+      <button type="submit">Log in</button>
+    </form>
+    <p id="err" role="alert"></p>
+    <p class="hint">
+      How to get the token: open Discord in a browser → DevTools (F12) → Network tab →
+      filter by <code>api</code> → reload → click any <code>/api/</code> request →
+      Request Headers → <code>authorization</code>.
+      Never share this token. Using a user token violates Discord’s Terms of Service.
+    </p>
+  </div>
+  <script>
+    (function () {
+      // Apply saved theme (light is the default)
+      try {
+        var p = JSON.parse(localStorage.getItem('inkcord_preferences') || '{}');
+        if (p.dark === 'dark') document.body.className = 'login dark';
+        else document.body.className = 'login';
+      } catch (e) {
+        document.body.className = 'login';
+      }
+
+      var form = document.getElementById('form');
+      var input = document.getElementById('token');
+      var remember = document.getElementById('remember');
+      var err = document.getElementById('err');
+
+      form.onsubmit = function (e) {
+        e.preventDefault();
+        err.textContent = '';
+        var btn = form.querySelector('button');
+        btn.disabled = true;
+        fetch('/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            token: input.value.trim(),
+            remember: remember.checked
+          })
+        }).then(function (r) {
+          return r.json().then(function (d) {
+            if (!r.ok) throw new Error(d.message || 'Login failed');
+            location.href = '/';
+          });
+        }).catch(function (e) {
+          err.textContent = e.message || 'Login failed';
+          btn.disabled = false;
+        });
+      };
+      input.focus();
+    })();
+  </script>
+</body>
+</html>

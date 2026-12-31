@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inkcord — Login</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    body { display: flex; align-items: center; justify-content: center; min-height: 100%; padding: 16px; }
+    #box { width: 100%; max-width: 420px; }
+    #box h1 { margin-bottom: 4px; }
+    #box p { opacity: .85; margin-bottom: 16px; }
+    label { display: block; margin-bottom: 6px; font-weight: bold; }
+    input[type="password"], input[type="text"] {
+      width: 100%; font: inherit; padding: 10px; border: 1px solid currentColor;
+      border-radius: 6px; background: transparent; color: inherit; margin-bottom: 12px;
+    }
+    button[type="submit"] { width: 100%; min-height: 48px; }
+    #err { color: #c44; margin-top: 12px; min-height: 1.4em; }
+    .hint { font-size: .9em; opacity: .75; margin-top: 16px; line-height: 1.4; }
+    body.dark { background: #2b2d33; color: #eee; }
+  </style>
+</head>
+<body>
+  <div id="box">
+    <h1>Inkcord</h1>
+    <p>Sign in with your Discord user token. It is stored only in an HttpOnly cookie on this device.</p>
+    <form id="form">
+      <label for="token">Discord user token</label>
+      <input id="token" type="password" autocomplete="off" spellcheck="false" required placeholder="Paste token here">
+      <button type="submit">Log in</button>
+    </form>
+    <p id="err" role="alert"></p>
+    <p class="hint">
+      How to get the token: open Discord in a browser → DevTools (F12) → Network tab →
+      reload → click any request to discord.com → Headers → Authorization.
+      Never share this token. Using a user token violates Discord’s Terms of Service.
+    </p>
+  </div>
+  <script>
+    (function () {
+      // Match the app’s dark preference if present
+      try {
+        var p = JSON.parse(localStorage.getItem('inkcord_preferences') || '{}');
+        if (p.dark === 'dark') document.body.className = 'dark';
+      } catch (e) {}
+
+      var form = document.getElementById('form');
+      var input = document.getElementById('token');
+      var err = document.getElementById('err');
+
+      form.onsubmit = function (e) {
+        e.preventDefault();
+        err.textContent = '';
+        var btn = form.querySelector('button');
+        btn.disabled = true;
+        fetch('/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: input.value.trim() })
+        }).then(function (r) {
+          return r.json().then(function (d) {
+            if (!r.ok) throw new Error(d.message || 'Login failed');
+            location.href = '/';
+          });
+        }).catch(function (e) {
+          err.textContent = e.message || 'Login failed';
+          btn.disabled = false;
+        });
+      };
+      input.focus();
+    })();
+  </script>
+</body>
+</html>

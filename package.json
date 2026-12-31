@@ -1,0 +1,1 @@
+{"name":"inkcord","private":true,"type":"commonjs","scripts":{"start":"node server.js","test":"node --test tests/*.test.js"}}
