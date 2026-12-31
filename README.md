@@ -1,50 +1,62 @@
-# Inkcord
+<div align="center">
+  <img src="./icon.svg" alt="Inkcord icon" width="96" height="96" />
+  <h1>Inkcord</h1>
+  <p><strong>A browser-based Discord client designed for e-ink displays.</strong></p>
+  <p>Read and send messages with a clean, high-contrast interface.</p>
+  <p>
+    <img src="https://img.shields.io/badge/Runtime-Node.js-333333?style=flat-square" alt="Node.js runtime" />
+  </p>
+</div>
 
-An e-ink-oriented browser based Discord client that sends and reads messages.
+---
 
-## Project layout
+## Features
 
-```
-inkcord/
-├── server.js          # Node HTTP server + Discord API proxy
-├── README.md
-├── LICENSE
-└── public/
-    ├── index.html     # Main app shell
-    ├── login.html     # Token login page
-    ├── app.js         # UI logic
-    ├── style.css      # Shared light/dark theme
-    └── sample.svg
-```
+- Direct messages and group DMs from Discord
+- Server folders, server ordering, and local folder expansion
+- Server channels, message pagination, and message composition
+- Profile dialogs, display settings, and manual screen flash
+- Light theme by default, with a dark theme in Settings
+- Auth token stored in HttpOnly cookies rather than `localStorage`
+- Optional sliding 30-day cookie when “Remember me” is checked
 
 ## Quick start
+
+From the project directory, run
 
 ```bash
 node server.js
 ```
 
-Open http://127.0.0.1:3000.
+Open [localhost:10000](localhost:10000).
 
-Paste your Discord user token. Check Remember me for 30 days (on by default) so the HttpOnly cookie persists and is refreshed on every visit. Uncheck it for a session-only cookie.
+Paste your Discord user token. “Remember me” is enabled by default and keeps the HttpOnly cookie for 30 days, refreshing it on each visit. Uncheck it for a session-only cookie.
 
-Optional environment variables:
+### Environment variables
 
-| Variable   | Default     | Notes |
-|------------|-------------|-------|
-| `HOST`     | `127.0.0.1` | Bind address |
-| `PORT`     | `3000`      | Port |
-| `PASSWORD` | —           | Required if `HOST` is not localhost; enables HTTP Basic Auth |
+| Variable | Default | Notes |
+| --- | --- | --- |
+| `HOST` | `127.0.0.1` | Bind address |
+| `PORT` | `3000` | Server port |
+| `PASSWORD` | — | Required if `HOST` is not localhost; enables HTTP Basic Auth |
 
-## Features
+## Project layout
 
-- Real DMs and group DMs loaded from Discord (`/users/@me/channels`)
-- Server folders and server order from Discord settings, with local folder expansion
-- Server channels, message pagination, compose & send as your account
-- Profile dialogs, display settings, manual screen flash
-- Light theme by default; dark available in Settings
-- Auth token stored only in HttpOnly cookies (never in `localStorage`)
-- Sliding 30-day cookie when “Remember me” is checked
+```text
+inkcord/
+├── server.js       # Node HTTP server
+├── index.html      # Main app shell
+├── login.html      # Login page
+├── app.js          # UI logic
+├── style.css       # Light and dark themes
+├── icon.svg        # App icon
+├── logo.svg        # Wordmark
+├── public/         # Public assets
+├── scripts/        # Project scripts
+├── tests/          # Tests
+└── LICENSE
+```
 
 ## Important
 
-Using a Discord user token this way violates Discord’s Terms of Service. Official bots are the supported path. Account action is possible. Use at your own risk and never share your token.
+**Using a Discord user token this way violates Discord’s Terms of Service.** Official bots are the supported path. Account action is possible. Use at your own risk and never share your token.
