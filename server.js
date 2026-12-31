@@ -1,17 +1,10 @@
-// Run: node server.js   (Node 18+)
-// Optional: HOST=0.0.0.0 PORT=3000 PASSWORD=secret node server.js
+// Run: node server.js (Node 18+)
+// Optional: PASSWORD=secret node server.js
 const http = require('http'), fs = require('fs'), path = require('path');
-const HOST = process.env.HOST || '127.0.0.1';
-const PORT = process.env.PORT || 3000;
+
+const PORT = process.env.PORT || 10000;
 const PASS = process.env.PASSWORD;
 const PUBLIC = path.join(__dirname, 'public');
-// 0.0.0.0:8080 is the in-browser preview. Other public binds still need a password.
-const previewBind = HOST === '0.0.0.0' && String(PORT) === '8080';
-
-if (HOST !== '127.0.0.1' && !PASS && !previewBind) {
-  console.error('Set PASSWORD before exposing to your network');
-  process.exit(1);
-}
 
 const files = {
   '/': 'index.html',
@@ -26,10 +19,12 @@ const files = {
   '/settings.svg': 'settings.svg',
   '/sample.svg': 'sample.svg'
 };
+
 // Flag artwork is bundled locally for consistent emoji rendering.
 for (const name of fs.readdirSync(path.join(PUBLIC, 'flags'))) {
   if (/^[a-f0-9-]+\.svg$/.test(name)) files['/flags/' + name] = 'flags/' + name;
 }
+
 const types = {
   html: 'text/html; charset=utf-8',
   css: 'text/css',
@@ -37,6 +32,7 @@ const types = {
   png: 'image/png',
   svg: 'image/svg+xml'
 };
+
 const routes = [
   ['GET', /^\/users\/@me(\/guilds|\/channels|\/settings|\/relationships|\/badges)?$/],
   ['PATCH', /^\/users\/@me\/settings$/],
@@ -82,20 +78,19 @@ function setAuthCookies(resHeaders, token, remember) {
   resHeaders['Set-Cookie'] = list;
 }
 
-http.createServer(async (req, res) => {
+const server = http.createServer(async (req, res) => {
   const send = (code, type, body, extra) => {
     res.writeHead(code, Object.assign({ 'Content-Type': type, 'Cache-Control': 'no-store' }, extra || {}));
     res.end(body);
   };
   const fail = (code, message) => send(code, 'application/json', JSON.stringify({ message }));
 
-  // Optional basic-auth gate when binding outside localhost
+  // Optional basic-auth gate when PASSWORD is set
   if (PASS) {
     const given = Buffer.from((req.headers.authorization || '').split(' ')[1] || '', 'base64').toString();
-    if (given.slice(given.indexOf(':') + 1) !== PASS)
+    if (given.slice(given.indexOf(':') + 1) !== PASS) {
       return send(401, 'text/plain', 'Password required', { 'WWW-Authenticate': 'Basic realm="Inkcord"' });
-  } else if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host || '')) {
-    return fail(403, 'Bad host');
+    }
   }
 
   const cookies = parseCookies(req.headers.cookie);
@@ -115,13 +110,9 @@ http.createServer(async (req, res) => {
     const t = (data.token || '').trim();
     const wantRemember = !!data.remember;
     if (!t || t.length < 20) return fail(400, 'Token required');
-
     try {
       const check = await fetch('https://discord.com/api/v10/users/@me', {
-        headers: {
-          Authorization: t,
-          'User-Agent': 'Mozilla/5.0 (compatible; Inkcord/1.0)'
-        }
+        headers: { Authorization: t, 'User-Agent': 'Mozilla/5.0 (compatible; Inkcord/1.0)' }
       });
       if (!check.ok) {
         const err = await check.json().catch(() => ({}));
@@ -130,7 +121,6 @@ http.createServer(async (req, res) => {
     } catch (e) {
       return fail(502, 'Could not reach Discord');
     }
-
     const headers = {};
     setAuthCookies(headers, t, wantRemember);
     return send(200, 'application/json', JSON.stringify({ ok: true }), headers);
@@ -157,11 +147,8 @@ http.createServer(async (req, res) => {
   if (req.url.startsWith('/api/')) {
     if (req.headers['x-inkcord'] !== '1') return fail(403, 'Forbidden');
     if (!token) return fail(401, 'Not logged in');
-
     const apiPath = req.url.slice(4);
-    if (!routes.some(([m, re]) => m === req.method && re.test(apiPath)))
-      return fail(404, 'Unknown route');
-
+    if (!routes.some(([m, re]) => m === req.method && re.test(apiPath))) return fail(404, 'Unknown route');
     try {
       let body = '';
       for await (const chunk of req) {
@@ -177,7 +164,6 @@ http.createServer(async (req, res) => {
         },
         body: (req.method === 'POST' || req.method === 'PATCH') ? body : undefined
       });
-
       // Refresh the 30-day cookie on every successful authenticated API call
       const extra = {};
       if (remember) setAuthCookies(extra, token, true);
@@ -208,5 +194,10 @@ http.createServer(async (req, res) => {
   const name = files[urlPath];
   if (!name) return fail(404, 'Not found');
   fs.readFile(path.join(PUBLIC, name), (err, data) =>
-    err ? fail(404, 'Not found') : send(200, types[name.split('.').pop()] || 'application/octet-stream', data));
-}).listen(PORT, HOST, () => console.log('Inkcord on http://' + HOST + ':' + PORT));
+    err ? fail(404, 'Not found') : send(200, types[name.split('.').pop()] || 'application/octet-stream', data)
+  );
+});
+
+server.listen(PORT, "0.0.0.0", () => {
+  console.log(`Inkcord running on port ${PORT}`);
+});
