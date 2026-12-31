@@ -112,7 +112,7 @@ test('settings close from the backdrop and profiles expose badge details', () =>
     if (el.className === cls) return el;
     return el.children.map(child => find(child, cls)).find(Boolean);
   }
-  find(s.get('feed'), 'author').onclick();
+  find(s.get('feed'), 'avatar').onclick();
   s.respond('/users/2', { id: '2', username: 'Alex', games: ['One', 'Two'] });
   assert.equal(s.get('profile').hidden, false);
   const badges = find(s.get('profileBody'), 'profile-badges');

@@ -27,6 +27,7 @@ button { cursor: pointer; } button:disabled { opacity: .45; cursor: default; }
 .message { position: relative; display: flex; gap: 12px; padding: 8px 36px 8px 0; }
 .message-controls { position: absolute; top: 6px; right: 0; z-index: 1; }
 .message-menu-trigger { min-height: 32px; width: 34px; padding: 0; font-weight: bold; }
+.message-menu-trigger::before { content: ''; display: block; width: 4px; height: 4px; margin: auto; border-radius: 50%; background: currentColor; box-shadow: -7px 0 currentColor, 7px 0 currentColor; }
 .message-menu { position: absolute; top: 100%; right: 0; width: 180px; padding: 6px; background: #fff; color: #111; border: 1px solid #888; border-radius: 8px; box-shadow: 0 3px 10px #0003; }
 .message-controls:focus-within { z-index: 2; }
 .message-menu-item { display: block; width: 100%; text-align: left; border: 0; min-height: 36px; }

@@ -11,11 +11,13 @@
   <div id="app">
     <nav id="rail" aria-label="Servers">
       <button id="home" class="server" title="Direct messages" aria-label="Direct messages"><img src="icon.svg" alt=""></button>
+      <button id="toggleServers" class="rail-toggle" type="button" aria-controls="servers" aria-expanded="true" aria-label="Collapse servers" title="Collapse servers">‹</button>
       <div id="servers"></div>
       <button id="settingsButton" class="server" title="Settings" aria-label="Settings"><img src="settings.svg" alt=""></button>
     </nav>
     <aside id="sidebar">
       <h1 id="sideTitle">Direct messages</h1>
+      <button id="toggleChannels" class="channels-toggle" type="button" aria-controls="directory" aria-expanded="true">‹ Direct messages</button>
       <div id="directory"></div>
     </aside>
     <main id="chat">

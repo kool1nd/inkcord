@@ -34,6 +34,11 @@ const context = {
   avatar: () => new Element('avatar'), profile() {}, el: () => new Element('feed')
 };
 vm.runInNewContext(formatting + rendering, context);
+
+test('empty message text produces no line before a forwarded snapshot', () => {
+  assert.equal(context.formattedMessage('').childNodes.length, 0);
+  assert.equal(context.formattedMessage(undefined).childNodes.length, 0);
+});
 function tags(element) {
   return [element.tag, ...element.childNodes.flatMap(tags)];
 }
@@ -79,8 +84,26 @@ test('renders forwarded snapshots, replies and embeds', () => {
     referenced_message: { author: { username: 'Sam' }, content: 'Original' },
     message_snapshots: [{ message: { content: '**Forwarded text**', embeds: [{ title: 'Card', description: 'Details' }] } }]
   }, feed);
-  assert.match(feed.textContent, /Sam Original/);
+  assert.match(feed.textContent, /SamOriginal/);
   assert.match(feed.textContent, /Forwarded message/);
   assert.match(feed.textContent, /Forwarded text/);
   assert.match(feed.textContent, /CardDetails/);
+});
+
+test('shows compact reply previews and unavailable originals', () => {
+  const feed = new Element('feed');
+  context.draw({
+    type: 19, author: { username: 'Alex' }, timestamp: '2025-01-01',
+    referenced_message: { author: { username: 'Sam' }, content: 'First\n  second' },
+    content: 'Response'
+  }, feed);
+  const body = feed.childNodes[0].childNodes[1];
+  assert.equal(body.childNodes[0].className, 'reply-preview');
+  assert.equal(body.childNodes[0].childNodes[2].textContent, 'First second');
+  const missing = new Element('feed');
+  context.draw({
+    type: 19, author: { username: 'Alex' }, timestamp: '2025-01-01',
+    message_reference: { message_id: '123' }, referenced_message: null
+  }, missing);
+  assert.match(missing.textContent, /Original message unavailable/);
 });

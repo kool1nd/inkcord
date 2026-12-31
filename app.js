@@ -307,7 +307,7 @@
 
   function messageMenu(row, m, content, edited) {
     var controls = node('div', '', 'message-controls');
-    var trigger = node('button', '⋯', 'message-menu-trigger');
+    var trigger = node('button', '', 'message-menu-trigger');
     var panel = node('div', '', 'message-menu');
     trigger.type = 'button';
     trigger.setAttribute('aria-label', 'Message actions');

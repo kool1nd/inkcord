@@ -21,7 +21,9 @@
   var dms = load('inkcord_dms', []);
   var openedDms = [];
   var guild = null, room = null, cursors = [], oldest = null, roles = {}, me = null, ticket = 0;
+  var renderedMessages = {};
   var channelNames = {}, lastMessageState = '', sending = false, replyTo = null, drafts = {};
+  var feedRequests = 0, nextFeedPoll = 0;
   var guilds = [], forwardMessage = null, forwardTarget = null, forwardTicket = 0;
   var activeMessageMenu = null;
   var olderControl = el('olderControl');
@@ -30,6 +32,40 @@
   var loadedImages = {}, selectedServer = null, localProfiles = load('inkcord_profile_details', {});
   var pendingRoom = load('inkcord_last_room', null), guildsLoaded = false, navigation = 0;
   var dmRead = {};
+  var sidebarCollapsed = load('inkcord_sidebar_collapsed', { servers: false, directMessages: false, channels: {} });
+  sidebarCollapsed.channels = sidebarCollapsed.channels || {};
+
+  function updateSidebarToggles() {
+    var servers = el('toggleServers'), channels = el('toggleChannels');
+    var serversHidden = !!sidebarCollapsed.servers;
+    var channelsHidden = guild ? !!sidebarCollapsed.channels[guild.id] : !!sidebarCollapsed.directMessages;
+    el('rail').className = serversHidden ? 'rail-is-collapsed' : '';
+    el('sidebar').className = channelsHidden ? 'sidebar-is-collapsed' : '';
+    el('servers').hidden = serversHidden;
+    servers.textContent = serversHidden ? '›' : '‹';
+    servers.setAttribute('aria-expanded', String(!serversHidden));
+    servers.setAttribute('aria-label', serversHidden ? 'Expand servers' : 'Collapse servers');
+    servers.title = serversHidden ? 'Expand servers' : 'Collapse servers';
+    var sectionName = guild ? 'Channels' : 'Direct messages';
+    channels.textContent = '';
+    channels.appendChild(node('span', channelsHidden ? '›' : '‹', 'toggle-arrow'));
+    channels.appendChild(node('span', sectionName, 'toggle-label'));
+    channels.setAttribute('aria-label', (channelsHidden ? 'Expand ' : 'Collapse ') + sectionName.toLowerCase());
+    channels.title = (channelsHidden ? 'Expand ' : 'Collapse ') + sectionName.toLowerCase();
+    channels.setAttribute('aria-expanded', String(!channelsHidden));
+    el('directory').hidden = channelsHidden;
+  }
+  el('toggleServers').onclick = function () {
+    sidebarCollapsed.servers = !sidebarCollapsed.servers;
+    save('inkcord_sidebar_collapsed', sidebarCollapsed);
+    updateSidebarToggles();
+  };
+  el('toggleChannels').onclick = function () {
+    if (guild) sidebarCollapsed.channels[guild.id] = !sidebarCollapsed.channels[guild.id];
+    else sidebarCollapsed.directMessages = !sidebarCollapsed.directMessages;
+    save('inkcord_sidebar_collapsed', sidebarCollapsed);
+    updateSidebarToggles();
+  };
 
   function dmUnread(d) {
     return !!(d.lastMessageId && dmRead[d.id] && compareMessageIds(d.lastMessageId, dmRead[d.id]) > 0);
@@ -62,7 +98,7 @@
       el('status').textContent = x.status === 429
         ? 'Discord rate limit. Wait ' + Math.ceil(data.retry_after || 5) + ' seconds, then try again.'
         : 'Error ' + x.status + ': ' + (data.message || 'request failed');
-      if (fail) fail(el('status').textContent);
+      if (fail) fail(el('status').textContent, x.status, data);
     };
     x.onerror = function () {
       el('status').textContent = 'Cannot reach the Inkcord server.';
@@ -238,6 +274,7 @@
 
   function showDms() {
     guild = null;
+    updateSidebarToggles();
     selectedServer = null;
     mark(el('home'));
     updateDmBadge();
@@ -273,6 +310,7 @@
   function showGuild(g, restoreId) {
     var currentNavigation = ++navigation;
     guild = g;
+    updateSidebarToggles();
     el('sideTitle').textContent = g.name;
     el('directory').textContent = '';
     api('/guilds/' + g.id + '/roles', function (list) {
@@ -301,29 +339,34 @@
     });
   }
 
-  function open(r) {
+  function open(r, messageId) {
     navigation++;
     pendingRoom = null;
     if (me) save('inkcord_last_room', { id: r.id, guild: r.guild || null, user: me.id });
     if (room) drafts[room.id] = el('message').value;
     room = r;
+    renderedMessages = {};
     cursors = [];
     el('chatTitle').textContent = r.name;
     el('composer').hidden = false;
     el('message').value = drafts[r.id] || '';
     setReply(null);
     el('feed').textContent = '';
-    feed();
+    if (messageId) cursors.push((BigInt(messageId) + 1n).toString());
+    feed(false, messageId ? { messageId: messageId } : undefined);
   }
 
   function feed(silent, position) {
     if (!room) return;
     if (!silent) closeMessageMenu();
     var mine = ++ticket, before = cursors[cursors.length - 1], count = Number(prefs.count);
+    feedRequests++;
+    function finishFeed() { feedRequests--; }
     if (!silent) {
       olderControl.hidden = newerControl.hidden = true;
     }
     api('/channels/' + room.id + '/messages?limit=' + count + (before ? '&before=' + before : ''), function (list) {
+      finishFeed();
       if (mine !== ticket || !Array.isArray(list)) return;
       if (!before && list.length) {
         recordDmMessage(room.id, list[0].id);
@@ -336,6 +379,7 @@
       closeMessageMenu();
       lastMessageState = state;
       el('feed').textContent = '';
+      renderedMessages = {};
       oldest = list.length ? list[list.length - 1].id : null;
       olderControl.hidden = list.length < count;
       if (!olderControl.hidden) viewport.appendChild(olderControl);
@@ -343,8 +387,14 @@
       list.slice().reverse().forEach(function (m) { draw(m); });
       if (!list.length) el('feed').appendChild(node('p', 'No messages here.'));
       if (!newerControl.hidden) viewport.appendChild(newerControl);
-      if (silent) viewport.scrollTop = nearBottom ? viewport.scrollHeight : previousTop;
+      if (position && position.messageId) {
+        if (!focusMessage(position.messageId)) el('status').textContent = 'Original message unavailable.';
+      } else if (silent) viewport.scrollTop = nearBottom ? viewport.scrollHeight : previousTop;
       else viewport.scrollTop = position === 'top' ? 0 : viewport.scrollHeight;
+    }, null, 'GET', function (message, status, data) {
+      finishFeed();
+      if (status === 429) nextFeedPoll = Date.now() + Math.max(2, Number(data.retry_after) || 5) * 1000;
+      else if (!status || status >= 500) nextFeedPoll = Date.now() + 10000;
     });
   }
 
@@ -355,6 +405,7 @@
 
   function formattedMessage(text, message) {
     var fragment = document.createDocumentFragment();
+    if (!text) return fragment;
     message = message || {};
     function inline(parent, value) {
       var tokens = value.split(/(\*\*\*[^\n]+?\*\*\*|\*\*[^\n]+?\*\*|__[^\n]+?__|~~[^\n]+?~~|\|\|[^\n]+?\|\||\*[^*\n]+\*|_[^_\n]+_|`[^`\n]+`|\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s<>]+|<@!?\d+>|<#\d+>|[\u{1F1E6}-\u{1F1FF}]{2})/u);
@@ -591,7 +642,7 @@
 
   function messageMenu(row, m, content, edited) {
     var controls = node('div', '', 'message-controls');
-    var trigger = node('button', '⋮', 'message-menu-trigger');
+    var trigger = node('button', '', 'message-menu-trigger');
     var panel = node('div', '', 'message-menu');
     trigger.type = 'button';
     trigger.setAttribute('aria-label', 'Message actions');
@@ -710,28 +761,73 @@
     });
   }
 
+  function focusMessage(id) {
+    var row = renderedMessages[id];
+    if (!row) return false;
+    row.scrollIntoView({ block: 'center' });
+    row.focus({ preventScroll: true });
+    row.classList.remove('message-highlight');
+    void row.offsetWidth;
+    row.classList.add('message-highlight');
+    return true;
+  }
+
+  function jumpToReply(reference, ref) {
+    var id = reference && reference.message_id || ref && ref.id;
+    var channel = reference && reference.channel_id || ref && ref.channel_id || room && room.id;
+    if (!room || !id || !/^\d+$/.test(id) || !channel) return;
+    if (channel === room.id && focusMessage(id)) return;
+    if (channel !== room.id) {
+      open({ id: channel, name: channelNames[channel] ? '# ' + channelNames[channel] : 'Referenced channel',
+        guild: reference && reference.guild_id || room.guild }, id);
+      return;
+    }
+    cursors.push((BigInt(id) + 1n).toString());
+    feed(false, { messageId: id });
+  }
+
   function draw(m, destination) {
     if (!m || !m.author) return;
     var row = node('article', '', 'message'), body = node('div', '', 'body');
-    var face = avatar(m.author), name = node('button', displayName(m.author), 'author');
-    face.onclick = name.onclick = function () { profile(m.author.id); };
+    if (m.id && !destination) {
+      renderedMessages[m.id] = row;
+      row.tabIndex = -1;
+    }
+    var face = avatar(m.author), name = node('span', displayName(m.author), 'author');
+    face.onclick = function () { profile(m.author.id); };
+    if (m.referenced_message || (m.message_reference && !m.message_reference.type && m.type === 19)) {
+      var ref = m.referenced_message;
+      var quote = node('div', '', 'reply-preview');
+      var reference = m.message_reference;
+      if (reference && reference.message_id || ref && ref.id) {
+        quote.setAttribute('role', 'button');
+        quote.tabIndex = 0;
+        quote.setAttribute('aria-label', 'Go to replied-to message');
+        quote.onclick = function () { jumpToReply(reference, ref); };
+        quote.onkeydown = function (e) {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); jumpToReply(reference, ref); }
+        };
+      }
+      var line = node('span', '↳', 'reply-branch');
+      line.setAttribute('aria-hidden', 'true');
+      quote.appendChild(line);
+      if (ref && ref.author) quote.appendChild(node('span', displayName(ref.author), 'reply-author'));
+      var preview = ref ? (ref.content || ((ref.attachments || []).length ? 'Attachment' :
+        (ref.embeds || []).length ? 'Embed' : 'Message')) : 'Original message unavailable';
+      quote.appendChild(node('span', preview.replace(/\s+/g, ' ').trim(), 'reply-excerpt'));
+      body.appendChild(quote);
+    }
     body.appendChild(name);
     body.appendChild(node('time', new Date(m.timestamp).toLocaleString()));
     if (m.type === 7) body.appendChild(node('p', 'Welcome ' + displayName(m.author) + ' to the server', 'welcome-notice'));
-    if (m.referenced_message) {
-      var ref = m.referenced_message;
-      var quote = node('blockquote', ref.author ? displayName(ref.author) + ' ' : '');
-      quote.appendChild(formattedMessage(ref.content || 'Referenced message', ref));
-      body.appendChild(quote);
-    }
     var content = node('div', '', 'content');
     content.appendChild(formattedMessage(m.content, m));
     body.appendChild(content);
     appendEmbeds(body, m.embeds);
     (m.message_snapshots || []).forEach(function (snapshot) {
       var message = snapshot.message || {};
-      var box = node('div', '', 'card forwarded-message');
-      box.appendChild(node('strong', 'Forwarded message'));
+      var box = node('div', '', 'forwarded-message');
+      box.appendChild(node('div', '↪ Forwarded message', 'forwarded-label'));
       if (message.author) box.appendChild(node('p', displayName(message.author), 'forwarded-author'));
       var forwarded = node('div', '', 'content');
       forwarded.appendChild(formattedMessage(message.content, message));
@@ -1045,13 +1141,22 @@
       if (el('message').value.trim() === text) el('message').value = '';
       if (replyTo === reference) setReply(null);
       cursors = [];
+      if (sent && sent.id && sent.author && !renderedMessages[sent.id] && Object.keys(renderedMessages).length) {
+        draw(sent);
+        el('feed').scrollTop = el('feed').scrollHeight;
+      }
       feed();
     }, payload, 'POST', reset);
   };
   setInterval(function () {
-    if (document.hidden) return;
-    if (me) loadDms();
-    if (room && !cursors.length && !sending && !activeMessageMenu && !document.querySelector('.editor')) feed(true);
+    if (document.hidden || Date.now() < nextFeedPoll) return;
+    if (room && !feedRequests && !cursors.length && !sending && !activeMessageMenu && !document.querySelector('.editor')) {
+      nextFeedPoll = Date.now() + 2000;
+      feed(true);
+    }
+  }, 2000);
+  setInterval(function () {
+    if (!document.hidden && me) loadDms();
   }, 30000);
   el('settingsButton').onclick = function () { showDialog('settings'); el('dark').focus(); };
   function hideToken() {
@@ -1109,7 +1214,7 @@
   };
   el('clear').onclick = function () {
     try {
-      ['inkcord_preferences', 'inkcord_dms', 'inkcord_expanded', 'inkcord_profile_details', 'inkcord_last_room'].forEach(function (key) {
+      ['inkcord_preferences', 'inkcord_dms', 'inkcord_expanded', 'inkcord_profile_details', 'inkcord_last_room', 'inkcord_sidebar_collapsed'].forEach(function (key) {
         localStorage.removeItem(key);
       });
     } catch (e) {}

@@ -5,7 +5,10 @@ const vm = require('node:vm');
 
 function setup(initialStorage = {}) {
   class Element {
-    constructor(tag) { this.tag = tag; this.children = []; this.value = ''; this.textContent = ''; this.style = {}; }
+    constructor(tag) {
+      this.tag = tag; this.children = []; this.value = ''; this.textContent = ''; this.style = {};
+      this.classList = { add() {}, remove() {} };
+    }
     appendChild(child) { child.parentNode = this; this.children.push(child); return child; }
     insertBefore(child, before) { child.parentNode = this; this.children.splice(this.children.indexOf(before), 0, child); }
     removeChild(child) { this.children = this.children.filter(c => c !== child); }
@@ -16,9 +19,10 @@ function setup(initialStorage = {}) {
     addEventListener() {}
     getBoundingClientRect() { return { top: 0, bottom: 0, right: 0, left: 0 }; }
     focus() {}
+    scrollIntoView(options) { this.scrolled = options; }
     querySelector() { return this.submitButton || (this.submitButton = new Element('button')); }
   }
-  const elements = {}, requests = [];
+  const elements = {}, requests = [], intervals = [];
   const document = {
     body: new Element('body'),
     getElementById(id) { return elements[id] || (elements[id] = new Element(id)); },
@@ -33,7 +37,7 @@ function setup(initialStorage = {}) {
     send(body) { this.body = body; requests.push(this); }
   }
   const storage = { ...initialStorage };
-  const context = { document, unicodeEmojiData: require('../public/emoji-data.js'), window: { innerWidth: 1000, innerHeight: 800 }, XMLHttpRequest: XHR, localStorage: { getItem: key => storage[key] || null, setItem(key, value) { storage[key] = value; }, removeItem(key) { delete storage[key]; } }, setInterval() {}, location: {} };
+  const context = { document, unicodeEmojiData: require('../public/emoji-data.js'), window: { innerWidth: 1000, innerHeight: 800 }, XMLHttpRequest: XHR, localStorage: { getItem: key => storage[key] || null, setItem(key, value) { storage[key] = value; }, removeItem(key) { delete storage[key]; } }, setInterval(fn, delay) { intervals.push({ fn, delay }); }, location: {} };
   vm.runInNewContext(fs.readFileSync('public/app.js', 'utf8'), context);
   function respond(url, data, status = 200) {
     const index = requests.findIndex(r => r.url === '/api' + url);
@@ -42,7 +46,7 @@ function setup(initialStorage = {}) {
     request.status = status; request.responseText = JSON.stringify(data); request.onload();
     return request;
   }
-  return { el: document.getElementById, requests, respond, storage };
+  return { el: document.getElementById, requests, respond, storage, intervals };
 }
 
 
