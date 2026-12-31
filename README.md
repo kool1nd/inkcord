@@ -1,6 +1,6 @@
 # Inkcord
 
-An e-ink-oriented Discord client that sends and reads messages.
+An e-ink-oriented browser based Discord client that sends and reads messages.
 
 ## Project layout
 
@@ -25,7 +25,7 @@ node server.js
 
 Open http://127.0.0.1:3000.
 
-Paste your Discord user token. Check **Remember me for 30 days** (default) so the HttpOnly cookie persists and is refreshed on every visit. Uncheck it for a session-only cookie.
+Paste your Discord user token. Check Remember me for 30 days (on by default) so the HttpOnly cookie persists and is refreshed on every visit. Uncheck it for a session-only cookie.
 
 Optional environment variables:
 
@@ -41,7 +41,7 @@ Optional environment variables:
 - Server folders and server order from Discord settings, with local folder expansion
 - Server channels, message pagination, compose & send as your account
 - Profile dialogs, display settings, manual screen flash
-- **Light theme by default**; dark available in Settings
+- Light theme by default; dark available in Settings
 - Auth token stored only in HttpOnly cookies (never in `localStorage`)
 - Sliding 30-day cookie when “Remember me” is checked
 
