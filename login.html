@@ -19,7 +19,10 @@
       color: #000;
       font: 16px/1.5 Arial, sans-serif;
     }
-    .login-shell { width: 100%; max-width: 380px; }
+    .login-shell {
+      width: 100%;
+      max-width: 380px;
+    }
     .login-brand {
       display: flex;
       align-items: center;
@@ -48,25 +51,41 @@
       font-size: 14px;
       font-weight: 700;
     }
+    /* Wrapper to align input and Show/Hide button */
+    .login .token-field {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
     .login #token {
       width: 100%;
       min-height: 44px;
-      padding: 10px 12px;
+      padding: 10px 64px 10px 12px; /* Extra right padding for button */
       border: 1px solid #000;
       border-radius: 6px;
       background: #fff;
       color: #000;
       font: inherit;
     }
-    .login .remember-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-top: 14px;
-      font-size: 14px;
+    .login #toggleToken {
+      position: absolute;
+      right: 6px;
+      height: 32px;
+      padding: 0 10px;
+      border: 1px solid #000;
+      border-radius: 4px;
+      background: #fff;
+      color: #000;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
     }
-    .login .remember-row input { margin: 0; accent-color: #000; }
-    .login #form button {
+    .login #toggleToken:hover {
+      background: #f2f2f2;
+    }
+    /* Target only the submit button */
+    .login #form button[type="submit"] {
       width: 100%;
       min-height: 44px;
       margin-top: 20px;
@@ -78,9 +97,21 @@
       font-weight: 700;
       cursor: pointer;
     }
-    .login #form button:disabled { opacity: .6; cursor: default; }
-    .login :focus-visible { outline: 2px solid #000; outline-offset: 3px; }
-    .login #err { margin: 12px 0 0; font-size: 14px; }
+    .login #form button[type="submit"]:hover:not(:disabled) {
+      opacity: .85;
+    }
+    .login #form button[type="submit"]:disabled {
+      opacity: .6;
+      cursor: default;
+    }
+    .login :focus-visible {
+      outline: 2px solid #000;
+      outline-offset: 3px;
+    }
+    .login #err {
+      margin: 12px 0 0;
+      font-size: 14px;
+    }
     .login #err:empty { display: none; }
     .login .hint {
       margin: 18px 0 0;
@@ -104,14 +135,17 @@
       <p class="login-intro">Sign in to continue.</p>
       <form id="form">
         <label for="token">Discord user token</label>
-        <input id="token" type="password" autocomplete="off" spellcheck="false" required placeholder="Paste token here">
+        <div class="token-field">
+          <input id="token" type="password" autocomplete="off" spellcheck="false" required placeholder="Paste token here">
+          <button type="button" id="toggleToken" aria-label="Show token">Show</button>
+        </div>
         <button type="submit">Log in</button>
       </form>
       <p id="err" role="alert"></p>
       <p class="hint">Keep your token private. Using a user token violates Discord’s Terms of Service.</p>
       <p class="hint">
         How to get User Token:<br>
-        Go to <a href="discord.com">discord.com</a> and log in.<br>
+        Go to <a href="https://discord.com" target="_blank" rel="noopener noreferrer">discord.com</a> and log in.<br>
         Press F12, Ctrl+Shift+I, or whatever keybind opens the inspector.<br>
         Go to the "Application" tab and click the computer and the phone button in the top left (toggle device toolbar).<br>
         In the left, go to local storage and open the https://discord.com tab under it.<br>
@@ -121,6 +155,7 @@
       </p>
     </section>
   </main>
+
   <script>
     (function () {
       // Match the app’s dark preference if present
@@ -131,13 +166,22 @@
 
       var form = document.getElementById('form');
       var input = document.getElementById('token');
+      var toggleBtn = document.getElementById('toggleToken');
       var err = document.getElementById('err');
+
+      toggleBtn.addEventListener('click', function () {
+        var isPassword = input.type === 'password';
+        input.type = isPassword ? 'text' : 'password';
+        toggleBtn.textContent = isPassword ? 'Hide' : 'Show';
+        toggleBtn.setAttribute('aria-label', isPassword ? 'Hide token' : 'Show token');
+      });
 
       form.onsubmit = function (e) {
         e.preventDefault();
         err.textContent = '';
-        var btn = form.querySelector('button');
+        var btn = form.querySelector('button[type="submit"]');
         btn.disabled = true;
+
         fetch('/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -152,6 +196,7 @@
           btn.disabled = false;
         });
       };
+
       input.focus();
     })();
   </script>

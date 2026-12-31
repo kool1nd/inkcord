@@ -1,13 +1,20 @@
 <!doctype html>
 <html lang="en">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Inkcord — Login</title>
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <style>
-    * { box-sizing: border-box; }
-    html { min-height: 100%; }
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      min-height: 100%;
+    }
+
     body.login {
       margin: 0;
       min-height: 100vh;
@@ -19,7 +26,12 @@
       color: #000;
       font: 16px/1.5 Arial, sans-serif;
     }
-    .login-shell { width: 100%; max-width: 380px; }
+
+    .login-shell {
+      width: 100%;
+      max-width: 380px;
+    }
+
     .login-brand {
       display: flex;
       align-items: center;
@@ -29,27 +41,44 @@
       font-size: 22px;
       font-weight: 700;
     }
-    .login-brand img { display: block; }
+
+    .login-brand img {
+      display: block;
+    }
+
     .login #box {
       padding: 28px;
       border: 1px solid #000;
       border-radius: 12px;
       background: #fff;
     }
+
     .login #login-title {
       margin: 0 0 4px;
       font-size: 26px;
       line-height: 1.2;
     }
-    .login .login-intro { margin: 0 0 22px; }
+
+    .login .login-intro {
+      margin: 0 0 22px;
+    }
+
     .login #form > label {
       display: block;
       margin-bottom: 6px;
       font-size: 14px;
       font-weight: 700;
     }
+
+    .login .input-group {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+
     .login #token {
-      width: 100%;
+      flex: 1;
+      min-width: 0;
       min-height: 44px;
       padding: 10px 12px;
       border: 1px solid #000;
@@ -58,6 +87,24 @@
       color: #000;
       font: inherit;
     }
+
+    .login #toggle-token {
+      min-height: 44px;
+      padding: 0 14px;
+      border: 1px solid #000;
+      border-radius: 6px;
+      background: #fff;
+      color: #000;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .login #toggle-token:hover {
+      background: #f2f2f2;
+    }
+
     .login .remember-row {
       display: flex;
       align-items: center;
@@ -65,8 +112,13 @@
       margin-top: 14px;
       font-size: 14px;
     }
-    .login .remember-row input { margin: 0; accent-color: #000; }
-    .login #form button {
+
+    .login .remember-row input {
+      margin: 0;
+      accent-color: #000;
+    }
+
+    .login #form button[type="submit"] {
       width: 100%;
       min-height: 44px;
       margin-top: 20px;
@@ -78,21 +130,41 @@
       font-weight: 700;
       cursor: pointer;
     }
-    .login #form button:disabled { opacity: .6; cursor: default; }
-    .login :focus-visible { outline: 2px solid #000; outline-offset: 3px; }
-    .login #err { margin: 12px 0 0; font-size: 14px; }
-    .login #err:empty { display: none; }
+
+    .login #form button[type="submit"]:disabled {
+      opacity: .6;
+      cursor: default;
+    }
+
+    .login :focus-visible {
+      outline: 2px solid #000;
+      outline-offset: 3px;
+    }
+
+    .login #err {
+      margin: 12px 0 0;
+      font-size: 14px;
+    }
+
+    .login #err:empty {
+      display: none;
+    }
+
     .login .hint {
       margin: 18px 0 0;
       padding-top: 12px;
       border-top: 1px solid #000;
       font-size: 12px;
     }
+
     @media (max-width: 420px) {
-      .login #box { padding: 22px; }
+      .login #box {
+        padding: 22px;
+      }
     }
   </style>
 </head>
+
 <body class="login">
   <main class="login-shell">
     <div class="login-brand">
@@ -104,18 +176,21 @@
       <p class="login-intro">Sign in to continue.</p>
       <form id="form">
         <label for="token">Discord user token</label>
-        <input id="token" type="password" autocomplete="off" spellcheck="false" required placeholder="Paste token here">
-      <div class="remember-row">
-        <input id="remember" type="checkbox" checked>
-        <label for="remember">Remember me for 30 days</label>
-      </div>
+        <div class="input-group">
+          <input id="token" type="password" autocomplete="off" spellcheck="false" required placeholder="Paste token here">
+          <button type="button" id="toggle-token" aria-label="Show token">Show</button>
+        </div>
+        <div class="remember-row">
+          <input id="remember" type="checkbox" checked>
+          <label for="remember">Remember me for 30 days</label>
+        </div>
         <button type="submit">Log in</button>
       </form>
       <p id="err" role="alert"></p>
       <p class="hint">Keep your token private. Using a user token violates Discord’s Terms of Service.</p>
       <p class="hint">
         How to get User Token:<br>
-        Go to <a href="discord.com">discord.com</a> and log in.<br>
+        Go to <a href="https://discord.com" target="_blank" rel="noopener">discord.com</a> and log in.<br>
         Press F12, Ctrl+Shift+I, or whatever keybind opens the inspector.<br>
         Go to the "Application" tab and click the computer and the phone button in the top left (toggle device toolbar).<br>
         In the left, go to local storage and open the https://discord.com tab under it.<br>
@@ -125,6 +200,7 @@
       </p>
     </section>
   </main>
+
   <script>
     (function () {
       // Apply saved theme (light is the default)
@@ -138,21 +214,26 @@
 
       var form = document.getElementById('form');
       var input = document.getElementById('token');
+      var toggleBtn = document.getElementById('toggle-token');
       var remember = document.getElementById('remember');
       var err = document.getElementById('err');
+
+      toggleBtn.addEventListener('click', function () {
+        var isPassword = input.type === 'password';
+        input.type = isPassword ? 'text' : 'password';
+        toggleBtn.textContent = isPassword ? 'Hide' : 'Show';
+        toggleBtn.setAttribute('aria-label', isPassword ? 'Hide token' : 'Show token');
+      });
 
       form.onsubmit = function (e) {
         e.preventDefault();
         err.textContent = '';
-        var btn = form.querySelector('button');
+        var btn = form.querySelector('button[type="submit"]');
         btn.disabled = true;
         fetch('/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            token: input.value.trim(),
-            remember: remember.checked
-          })
+          body: JSON.stringify({ token: input.value.trim(), remember: remember.checked })
         }).then(function (r) {
           return r.json().then(function (d) {
             if (!r.ok) throw new Error(d.message || 'Login failed');
@@ -163,8 +244,10 @@
           btn.disabled = false;
         });
       };
+
       input.focus();
     })();
   </script>
 </body>
+
 </html>
