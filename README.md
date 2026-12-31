@@ -1,6 +1,6 @@
 # Inkcord
 
-An e-ink-oriented Discord client that sends and reads messages **as your own user account** (not a bot).
+An e-ink-oriented Discord client.
 
 ## Project layout
 
