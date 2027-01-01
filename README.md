@@ -15,10 +15,16 @@
 - Direct messages and group DMs from Discord
 - Server folders, server ordering, and local folder expansion
 - Server channels, message pagination, and message composition
+- Searchable emoji pickers for messages and reactions, with local artwork for e-ink browsers
+- Server emotes in server channels, including other servers’ emotes for Nitro accounts
 - Profile dialogs, display settings, and manual screen flash
 - Light theme by default, with a dark theme in Settings
 - Auth token stored in HttpOnly cookies rather than `localStorage`
 - Optional sliding 30-day cookie when “Remember me” is checked
+
+## Emoji artwork
+
+Unicode emoji are rendered using [Twemoji 15.1.0](https://github.com/jdecked/twemoji/tree/v15.1.0) graphics, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The original graphics and license are in `public/emoji-art`. Emoji without matching artwork use their names as a fallback. Server emotes use Discord’s image CDN.
 
 ## Quick start
 

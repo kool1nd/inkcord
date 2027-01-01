@@ -14,6 +14,7 @@ const files = {
   '/style.css': 'style.css',
   '/app.js': 'app.js',
   '/emoji-data.js': 'emoji-data.js',
+  '/emoji-art-data.js': 'emoji-art-data.js',
   '/logo.png': 'logo.png',
   '/icon.svg': 'inkcord-icon.svg',
   '/settings.svg': 'settings.svg',
@@ -23,6 +24,9 @@ const files = {
 // Flag artwork is bundled locally for consistent emoji rendering.
 for (const name of fs.readdirSync(path.join(PUBLIC, 'flags'))) {
   if (/^[a-f0-9-]+\.svg$/.test(name)) files['/flags/' + name] = 'flags/' + name;
+}
+for (const name of fs.readdirSync(path.join(PUBLIC, 'emoji-art'))) {
+  if (/^[a-f0-9-]+\.svg$/.test(name)) files['/emoji-art/' + name] = 'emoji-art/' + name;
 }
 
 const types = {
@@ -37,7 +41,7 @@ const routes = [
   ['GET', /^\/users\/@me(\/guilds|\/channels|\/settings|\/relationships|\/badges)?$/],
   ['PATCH', /^\/users\/@me\/settings$/],
   ['GET', /^\/users\/\d+(\/(profile|badges))?(\?.*)?$/],
-  ['GET', /^\/guilds\/\d+\/(channels|roles)$/],
+  ['GET', /^\/guilds\/\d+\/(channels|roles|emojis)$/],
   ['GET', /^\/guilds\/\d+\/members\/\d+$/],
   ['GET', /^\/channels\/\d+\/messages\?limit=\d+(&before=\d+)?$/],
   ['POST', /^\/channels\/\d+\/messages$/],

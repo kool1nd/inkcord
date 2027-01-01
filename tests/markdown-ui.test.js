@@ -85,6 +85,8 @@ test('reaction picker searches by category and loads additional rows', () => {
     window: { innerWidth: 800, innerHeight: 600 },
     activeMessageMenu: null,
     unicodeEmojiData: require('../public/emoji-data.js'),
+    guild: null,
+    unicodeImage() { return null; },
     me: { id: 'me' },
     room: { id: '1' },
     feed() {},

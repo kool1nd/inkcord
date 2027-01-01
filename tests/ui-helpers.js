@@ -37,7 +37,7 @@ function setup(initialStorage = {}) {
     send(body) { this.body = body; requests.push(this); }
   }
   const storage = { ...initialStorage };
-  const context = { document, unicodeEmojiData: require('../public/emoji-data.js'), window: { innerWidth: 1000, innerHeight: 800 }, XMLHttpRequest: XHR, localStorage: { getItem: key => storage[key] || null, setItem(key, value) { storage[key] = value; }, removeItem(key) { delete storage[key]; } }, setInterval(fn, delay) { intervals.push({ fn, delay }); }, location: {} };
+  const context = { document, unicodeEmojiData: require('../public/emoji-data.js'), emojiArtNames: require('../public/emoji-art-data.js'), window: { innerWidth: 1000, innerHeight: 800 }, XMLHttpRequest: XHR, localStorage: { getItem: key => storage[key] || null, setItem(key, value) { storage[key] = value; }, removeItem(key) { delete storage[key]; } }, setInterval(fn, delay) { intervals.push({ fn, delay }); }, location: {} };
   vm.runInNewContext(fs.readFileSync('public/app.js', 'utf8'), context);
   function respond(url, data, status = 200) {
     const index = requests.findIndex(r => r.url === '/api' + url);

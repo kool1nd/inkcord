@@ -28,7 +28,7 @@ const rendering = source.slice(source.indexOf('  function appendEmbeds('), sourc
   source.slice(source.indexOf('\n  function appendAttachments('), source.indexOf('\n  function draw(')) +
   source.slice(source.indexOf('\n  function draw('), source.indexOf('\n  function editor('));
 const context = {
-  document, Date, isNaN, roles: {}, channelNames: { '123': 'general' }, prefs: { media: 'links' },
+  document, Date, isNaN, emojiArtNames: require('../public/emoji-art-data.js'), roles: {}, channelNames: { '123': 'general' }, prefs: { media: 'links' },
   node: (tag, text, cls) => Object.assign(new Element(tag, text), { className: cls }),
   displayName: user => user && (user.global_name || user.username) || 'Unknown',
   avatar: () => new Element('avatar'), profile() {}, el: () => new Element('feed')
@@ -49,8 +49,8 @@ test('renders flags in messages as images with Unicode alternative text', () => 
     return [...(element.tag === 'img' ? [element] : []), ...element.childNodes.flatMap(images)];
   }
   assert.deepEqual(images(result).map(image => [image.src, image.alt]), [
-    ['/flags/1f1fa-1f1f8.svg', '🇺🇸'],
-    ['/flags/1f1ec-1f1e7.svg', '🇬🇧']
+    ['/emoji-art/1f1fa-1f1f8.svg', '🇺🇸'],
+    ['/emoji-art/1f1ec-1f1e7.svg', '🇬🇧']
   ]);
 });
 

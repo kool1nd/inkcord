@@ -14,6 +14,7 @@ const source = fs.readFileSync('public/app.js', 'utf8');
 const calls = [];
 const context = {
   node: element,
+  unicodeImage() { return null; },
   api(path, done, body, method) { calls.push({ path, method }); done({}); }
 };
 vm.runInNewContext(source.slice(source.indexOf('  function appendReactions('),

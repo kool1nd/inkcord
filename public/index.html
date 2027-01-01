@@ -10,17 +10,18 @@
 <body>
   <div id="app">
     <nav id="rail" aria-label="Servers">
-      <button id="home" class="server" title="Direct messages" aria-label="Direct messages"><img src="icon.svg" alt=""></button>
+      <button id="home" class="server" title="Direct messages" aria-label="Direct messages"><img src="icon.svg" alt=""><span class="rail-label">Direct messages</span></button>
       <button id="toggleServers" class="rail-toggle" type="button" aria-controls="servers" aria-expanded="true" aria-label="Collapse servers" title="Collapse servers">‹</button>
       <div id="servers"></div>
-      <button id="settingsButton" class="server" title="Settings" aria-label="Settings"><img src="settings.svg" alt=""></button>
+      <button id="settingsButton" class="server" title="Settings" aria-label="Settings"><img src="settings.svg" alt=""><span class="rail-label">Settings</span></button>
     </nav>
     <aside id="sidebar">
-      <h1 id="sideTitle">Direct messages</h1>
+      <h1 id="sideTitle" tabindex="-1">Direct messages</h1>
       <button id="toggleChannels" class="channels-toggle" type="button" aria-controls="directory" aria-expanded="true">‹ Direct messages</button>
       <div id="directory"></div>
     </aside>
     <main id="chat">
+      <button id="backToDirectory" class="back-to-directory" type="button">‹ Conversations</button>
       <div class="bar">
         <h2 id="chatTitle">Pick a conversation</h2>
         <button id="refreshChat">Refresh chat</button>
@@ -36,8 +37,11 @@
         </div>
       </div>
       <form id="composer" hidden>
+        <div id="editBar" hidden></div>
         <div id="replyBar" hidden></div>
         <div id="formatTools" class="format-tools" aria-label="Message formatting"></div>
+        <button id="composeEmoji" type="button" aria-expanded="false">Emoji</button>
+        <div id="composePicker" class="compose-picker" hidden></div>
         <textarea id="message" rows="3" maxlength="2000" aria-label="Message" required></textarea>
         <button type="submit">Send</button>
       </form>
@@ -82,6 +86,7 @@
   </div>
   <div id="flash" aria-hidden="true"></div>
   <script src="emoji-data.js"></script>
+  <script src="emoji-art-data.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

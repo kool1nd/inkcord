@@ -22,7 +22,7 @@
   var openedDms = [];
   var guild = null, room = null, cursors = [], oldest = null, roles = {}, me = null, ticket = 0;
   var renderedMessages = {};
-  var channelNames = {}, lastMessageState = '', sending = false, replyTo = null, drafts = {};
+  var channelNames = {}, lastMessageState = '', sending = false, replyTo = null, drafts = {}, editing = null;
   var feedRequests = 0, nextFeedPoll = 0;
   var guilds = [], forwardMessage = null, forwardTarget = null, forwardTicket = 0;
   var activeMessageMenu = null;
@@ -34,6 +34,11 @@
   var dmRead = {};
   var sidebarCollapsed = load('inkcord_sidebar_collapsed', { servers: false, directMessages: false, channels: {} });
   sidebarCollapsed.channels = sidebarCollapsed.channels || {};
+
+  el('backToDirectory').onclick = function () {
+    el('app').className = '';
+    el('sideTitle').focus();
+  };
 
   function updateSidebarToggles() {
     var servers = el('toggleServers'), channels = el('toggleChannels');
@@ -273,6 +278,7 @@
   }
 
   function showDms() {
+    closeComposePicker();
     guild = null;
     updateSidebarToggles();
     selectedServer = null;
@@ -308,6 +314,7 @@
     return (root.channels.length ? [root] : []).concat(sections);
   }
   function showGuild(g, restoreId) {
+    closeComposePicker();
     var currentNavigation = ++navigation;
     guild = g;
     updateSidebarToggles();
@@ -340,11 +347,14 @@
   }
 
   function open(r, messageId) {
+    if (editing) finishEdit();
+    closeComposePicker();
     navigation++;
     pendingRoom = null;
     if (me) save('inkcord_last_room', { id: r.id, guild: r.guild || null, user: me.id });
     if (room) drafts[room.id] = el('message').value;
     room = r;
+    el('app').className = 'conversation-open';
     renderedMessages = {};
     cursors = [];
     el('chatTitle').textContent = r.name;
@@ -403,12 +413,83 @@
     return '/flags/' + Array.from(emoji).map(function (c) { return c.codePointAt(0).toString(16); }).join('-') + '.svg';
   }
 
+  // Match complete emoji sequences, including joined emoji and skin tones.
+  var emojiTrie = {};
+  (typeof emojiArtNames !== 'undefined' ? emojiArtNames : []).forEach(function (name) {
+    var branch = emojiTrie;
+    name.split('-').filter(function (hex) { return hex !== 'fe0f'; }).forEach(function (hex) {
+      var char = String.fromCodePoint(parseInt(hex, 16));
+      branch = branch[char] || (branch[char] = {});
+    });
+    branch.asset = name;
+  });
+  (typeof unicodeEmojiData !== 'undefined' ? unicodeEmojiData : []).forEach(function (entry) {
+    var branch = emojiTrie;
+    Array.from(entry[0].replace(/\uFE0F/g, '')).forEach(function (char) {
+      branch = branch[char] || (branch[char] = {});
+    });
+    if (!branch.asset) branch.label = entry[1];
+  });
+  function emojiMatch(chars, start) {
+    if (!emojiTrie[chars[start]]) return null;
+    var branch = emojiTrie, best = null, i = start;
+    while (i < chars.length) {
+      if (chars[i] === '\uFE0F') {
+        if (!branch['\uFE0F']) { if (best && best.end === i) best.end++; i++; continue; }
+      }
+      branch = branch[chars[i]];
+      if (!branch) break;
+      i++;
+      if (branch.asset || branch.label) best = { asset: branch.asset, label: branch.label, end: i };
+    }
+    return best;
+  }
+  function emojiImage(src, label, cls) {
+    var img = node('img', undefined, cls || 'inline-emoji');
+    img.src = src; img.alt = label; img.title = label;
+    img.decoding = 'async';
+    return img;
+  }
+  function unicodeImage(emoji) {
+    var chars = Array.from(emoji), match = emojiMatch(chars, 0);
+    return match && match.asset && match.end === chars.length ? '/emoji-art/' + match.asset + '.svg' : null;
+  }
+  function customEmojiUrl(id, animated) {
+    return 'https://cdn.discordapp.com/emojis/' + id + '.' + (animated ? 'gif' : 'png') + '?size=48';
+  }
+  function appendEmojiText(parent, text) {
+    var chars = Array.from(text), plain = '';
+    function flush() {
+      if (plain) { parent.appendChild(document.createTextNode(plain)); plain = ''; }
+    }
+    for (var i = 0; i < chars.length;) {
+      var match = emojiMatch(chars, i);
+      if (match) {
+        flush();
+        // Keep an unsupported joined or modified sequence together as native text.
+        var end = match.end;
+        while (end < chars.length) {
+          if (/^[\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}]$/u.test(chars[end])) end++;
+          else if (chars[end] === '\u200d' && end + 1 < chars.length) {
+            end += 2;
+            if (chars[end] === '\ufe0f') end++;
+          } else break;
+        }
+        if (end !== match.end) parent.appendChild(document.createTextNode(chars.slice(i, end).join('')));
+        else if (match.asset) parent.appendChild(emojiImage('/emoji-art/' + match.asset + '.svg', chars.slice(i, match.end).join('')));
+        else parent.appendChild(document.createTextNode(chars.slice(i, match.end).join('')));
+        i = end;
+      } else plain += chars[i++];
+    }
+    flush();
+  }
+
   function formattedMessage(text, message) {
     var fragment = document.createDocumentFragment();
     if (!text) return fragment;
     message = message || {};
     function inline(parent, value) {
-      var tokens = value.split(/(\*\*\*[^\n]+?\*\*\*|\*\*[^\n]+?\*\*|__[^\n]+?__|~~[^\n]+?~~|\|\|[^\n]+?\|\||\*[^*\n]+\*|_[^_\n]+_|`[^`\n]+`|\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s<>]+|<@!?\d+>|<#\d+>|[\u{1F1E6}-\u{1F1FF}]{2})/u);
+      var tokens = value.split(/(\*\*\*[^\n]+?\*\*\*|\*\*[^\n]+?\*\*|__[^\n]+?__|~~[^\n]+?~~|\|\|[^\n]+?\|\||\*[^*\n]+\*|_[^_\n]+_|`[^`\n]+`|\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s<>]+|<a?:\w+:\d+>|<@!?\d+>|<#\d+>)/u);
       tokens.forEach(function (part) {
         var match, item;
         if (!part) return;
@@ -432,14 +513,17 @@
           item = node('a', match[1]); item.href = match[2]; item.target = '_blank'; item.rel = 'noopener noreferrer';
         } else if (/^https?:\/\//.test(part)) {
           item = node('a', part); item.href = part; item.target = '_blank'; item.rel = 'noopener noreferrer';
+        } else if ((match = /^<(a?):(\w+):(\d+)>$/.exec(part))) {
+          item = emojiImage(customEmojiUrl(match[3], !!match[1]), ':' + match[2] + ':');
         } else if ((match = /^<@!?(\d+)>$/.exec(part))) {
           var user = (message.mentions || []).filter(function (u) { return u.id === match[1]; })[0];
           item = document.createTextNode('@' + (user ? displayName(user) : match[1]));
         } else if ((match = /^<#(\d+)>$/.exec(part))) {
           item = document.createTextNode('#' + (channelNames[match[1]] || match[1]));
-        } else if (flagAsset(part)) {
-          item = node('img'); item.src = flagAsset(part); item.alt = part; item.className = 'flag';
-        } else item = document.createTextNode(part);
+        } else {
+          appendEmojiText(parent, part);
+          return;
+        }
         parent.appendChild(item);
       });
     }
@@ -589,7 +673,13 @@
       var button = node('button', '', 'reaction');
       button.type = 'button';
       function label() {
-        button.textContent = (emoji.name || 'Emoji') + ' ' + reaction.count;
+        var label = emoji.name || 'Emoji';
+        var src = emoji.id ? customEmojiUrl(emoji.id, !!emoji.animated) : unicodeImage(label);
+        button.textContent = '';
+        if (src) {
+          button.appendChild(emojiImage(src, label));
+          button.appendChild(document.createTextNode(' ' + reaction.count));
+        } else button.textContent = label + ' ' + reaction.count;
         button.setAttribute('aria-pressed', String(!!reaction.me));
       }
       label();
@@ -640,6 +730,107 @@
     panel.style.top = top + 'px';
   }
 
+  var serverEmojiCache = {};
+  function serverEmojiGroups(done) {
+    if (!guild || !room || room.guild !== guild.id) { done([]); return; }
+    var current = guild.id;
+    var servers = me && Number(me.premium_type) > 0 ? guilds.slice() : [guild];
+    if (!servers.length) { done([]); return; }
+    var remaining = servers.length, groups = [], next = 0, active = 0;
+    function finish(server, list) {
+      if (Array.isArray(list)) groups.push({ server: server, emojis: list });
+      active--;
+      if (--remaining === 0) {
+        if (!guild || guild.id !== current || !room || room.guild !== current) return done([]);
+        done(groups);
+      } else if (!pumping) pump();
+    }
+    var pumping = false;
+    function pump() {
+      pumping = true;
+      while (active < 4 && next < servers.length) {
+        var server = servers[next++];
+        active++;
+        if (serverEmojiCache[server.id]) finish(server, serverEmojiCache[server.id]);
+        else (function (server) {
+          api('/guilds/' + server.id + '/emojis', function (list) {
+            if (Array.isArray(list)) serverEmojiCache[server.id] = list;
+            finish(server, list);
+          }, null, 'GET', function () { finish(server, []); });
+        })(server);
+      }
+      pumping = false;
+    }
+    pump();
+  }
+  function makeEmojiPicker(choose, target) {
+    var element = target || node('div', '', 'emoji-picker');
+    var search = node('input');
+    search.type = 'search'; search.placeholder = 'Find emoji';
+    search.setAttribute('aria-label', 'Find emoji');
+    var category = node('select');
+    category.setAttribute('aria-label', 'Emoji category');
+    var grid = node('div', '', 'emoji-grid');
+    var unicode = typeof unicodeEmojiData !== 'undefined' ? unicodeEmojiData : [['👍', 'thumbs up', 'Emoji'], ['❤️', 'heart', 'Emoji'], ['😂', 'laugh', 'Emoji']];
+    var emojis = unicode.slice(), matches = [], shown = 0;
+    function categories() {
+      var selected = category.value;
+      category.textContent = '';
+      var names = ['All categories'];
+      emojis.forEach(function (item) {
+        if (item[2] && names.indexOf(item[2]) < 0) names.push(item[2]);
+      });
+      names.forEach(function (name, index) {
+        var option = node('option', name);
+        option.value = index ? name : '';
+        category.appendChild(option);
+      });
+      category.value = names.indexOf(selected) >= 0 ? selected : '';
+    }
+    function more() {
+      matches.slice(shown, shown + 160).forEach(function (item) {
+        var b = node('button');
+        b.type = 'button'; b.title = item[1]; b.setAttribute('aria-label', item[1]);
+        var src = item[3] ? customEmojiUrl(item[3].id, item[3].animated) : unicodeImage(item[0]);
+        if (src) {
+          var image = emojiImage(src, item[1], 'picker-emoji');
+          image.loading = 'lazy';
+          b.appendChild(image);
+        } else b.textContent = item[0];
+        b.onclick = function () { choose(item, b); };
+        grid.appendChild(b);
+      });
+      shown = Math.min(shown + 160, matches.length);
+    }
+    function render() {
+      grid.textContent = ''; grid.scrollTop = 0; shown = 0;
+      var query = search.value.trim().toLowerCase().replace(/^:|:$/g, '');
+      matches = emojis.filter(function (item) {
+        return (!category.value || item[2] === category.value) &&
+          (!query || item[1].toLowerCase().indexOf(query) !== -1 || item[0] === query);
+      });
+      more();
+      if (!matches.length) grid.appendChild(node('p', 'No emoji found.'));
+    }
+    grid.onscroll = function () {
+      if (grid.scrollTop + grid.clientHeight >= grid.scrollHeight - 60 && shown < matches.length) more();
+    };
+    search.oninput = render; category.onchange = render;
+    [search, category, grid].forEach(function (n) { element.appendChild(n); });
+    categories(); render();
+    serverEmojiGroups(function (groups) {
+      groups.sort(function (a, b) { return a.server.name.localeCompare(b.server.name); });
+      var custom = [];
+      groups.forEach(function (group) {
+        group.emojis.forEach(function (e) {
+          if (!e.id || !e.name || e.available === false) return;
+          custom.push([e.name, e.name, 'Server: ' + group.server.name, { id: e.id, animated: !!e.animated }]);
+        });
+      });
+      if (custom.length) { emojis = custom.concat(unicode); categories(); render(); }
+    });
+    return { element: element, search: search };
+  }
   function messageMenu(row, m, content, edited) {
     var controls = node('div', '', 'message-controls');
     var trigger = node('button', '', 'message-menu-trigger');
@@ -664,7 +855,7 @@
       if (me && m.author.id === me.id && (m.type === 0 || m.type === 19)) {
         var edit = action('Edit', function () { editor(m, content, edited, edit); });
       }
-      action('Reply', function () { setReply(m); el('message').focus(); });
+      action('Reply', function () { if (editing) finishEdit(); setReply(m); el('message').focus(); });
       action('Forward', function () { openForward(m); });
       var react = node('button', 'React', 'message-menu-item');
       react.type = 'button';
@@ -678,58 +869,16 @@
       back.type = 'button'; back.onclick = function () {
         actions(); positionMessageMenu(panel, trigger); panel.firstChild.focus();
       };
-      var search = node('input');
-      search.type = 'search'; search.placeholder = 'Find emoji';
-      search.setAttribute('aria-label', 'Find emoji');
-      var category = node('select');
-      category.setAttribute('aria-label', 'Emoji category');
-      var emojis = typeof unicodeEmojiData !== 'undefined' ? unicodeEmojiData : [['👍', 'thumbs up'], ['❤️', 'heart'], ['😂', 'laugh']];
-      var categories = ['All categories'];
-      emojis.forEach(function (item) {
-        if (item[2] && categories.indexOf(item[2]) < 0) categories.push(item[2]);
-      });
-      categories.forEach(function (name, index) {
-        var option = node('option', name);
-        option.value = index ? name : '';
-        category.appendChild(option);
-      });
-      var grid = node('div', '', 'emoji-grid');
-      var matches = [], shown = 0;
-      function more() {
-        matches.slice(shown, shown + 160).forEach(function (item) {
-          var b = node('button', item[0]);
-          b.type = 'button'; b.title = item[1]; b.setAttribute('aria-label', item[1]);
-          b.onclick = function () {
-            b.disabled = true;
-            api('/channels/' + m.channel_id + '/messages/' + m.id + '/reactions/' + encodeURIComponent(item[0]) + '/@me', function () {
-              closeMessageMenu();
-              if (room && room.id === m.channel_id) feed(true);
-            }, null, 'PUT', function () { b.disabled = false; });
-          };
-          grid.appendChild(b);
-        });
-        shown = Math.min(shown + 160, matches.length);
-      }
-      function render() {
-        grid.textContent = '';
-        grid.scrollTop = 0;
-        shown = 0;
-        var query = search.value.trim().toLowerCase();
-        matches = emojis.filter(function (item) {
-          return (!category.value || item[2] === category.value) &&
-            (!query || item[1].toLowerCase().indexOf(query) !== -1 || item[0] === query);
-        });
-        more();
-        if (!matches.length) grid.appendChild(node('p', 'No emoji found.'));
-        if (!panel.hidden) positionMessageMenu(panel, trigger);
-      }
-      grid.onscroll = function () {
-        if (grid.scrollTop + grid.clientHeight >= grid.scrollHeight - 60 && shown < matches.length) more();
-      };
-      search.oninput = render;
-      category.onchange = render;
-      [back, search, category, grid].forEach(function (n) { panel.appendChild(n); });
-      render(); positionMessageMenu(panel, trigger); search.focus();
+      panel.appendChild(back);
+      var picker = makeEmojiPicker(function (item, button) {
+        var key = item[3] ? item[1] + ':' + item[3].id : item[0];
+        button.disabled = true;
+        api('/channels/' + m.channel_id + '/messages/' + m.id + '/reactions/' + encodeURIComponent(key) + '/@me', function () {
+          closeMessageMenu();
+          if (room && room.id === m.channel_id) feed(true);
+        }, null, 'PUT', function () { button.disabled = false; });
+      }, panel);
+      positionMessageMenu(panel, trigger); picker.search.focus();
     }
     trigger.onclick = function () {
       var wasOpen = activeMessageMenu && activeMessageMenu.trigger === trigger;
@@ -838,6 +987,11 @@
     });
     var edited = node('small', m.edited_timestamp ? '(edited)' : '', 'edited');
     body.appendChild(edited);
+    if (editing && room && editing.channel === room.id && editing.message.id === m.id && !destination) {
+      content.hidden = true;
+      editing.content = content;
+      editing.edited = edited;
+    }
     if (m.id && room) messageMenu(row, m, content, edited);
     appendAttachments(body, m.attachments);
     appendReactions(body, m);
@@ -848,46 +1002,73 @@
   }
 
   function editor(m, content, edited, edit) {
-    var box = node('form', '', 'editor'), input = node('textarea');
-    var saveButton = node('button', 'Save'), cancel = node('button', 'Cancel');
-    var error = node('p'), channel = room.id;
-    input.value = m.content;
-    input.rows = 3;
-    input.maxLength = 4000;
-    input.setAttribute('aria-label', 'Edit message');
-    saveButton.type = 'submit';
+    if (sending) return;
+    if (editing) finishEdit();
+    var input = el('message'), bar = el('editBar');
+    editing = { message: m, channel: room.id, content: content, edited: edited,
+      draft: input.value, reply: replyTo };
+    content.hidden = true;
+    setReply(null);
+    bar.textContent = '';
+    bar.hidden = false;
+    bar.appendChild(node('strong', 'Editing message'));
+    var original = node('div', '', 'original-message');
+    original.appendChild(formattedMessage(m.content || 'Attachment', m));
+    bar.appendChild(original);
+    var cancel = node('button', 'Cancel');
     cancel.type = 'button';
+    cancel.onclick = function () { if (!sending) finishEdit(); };
+    bar.appendChild(cancel);
+    var error = node('p', '', 'edit-error');
     error.setAttribute('role', 'alert');
-    function close() {
-      box.parentNode.removeChild(box);
-      content.hidden = edit.hidden = false;
-    }
-    cancel.onclick = close;
-    box.onsubmit = function (e) {
-      e.preventDefault();
-      var text = input.value.trim();
-      if (!text && !(m.attachments || []).length) {
-        error.textContent = 'A message can’t be empty.';
-        return;
-      }
-      if (text === m.content) return close();
-      saveButton.disabled = cancel.disabled = true;
-      error.textContent = '';
-      api('/channels/' + channel + '/messages/' + m.id, function (updated) {
-        m.content = updated.content;
-        content.textContent = '';
-        content.appendChild(formattedMessage(updated.content, updated));
-        edited.textContent = '(edited)';
-        close();
-      }, { content: text }, 'PATCH', function (message) {
-        saveButton.disabled = cancel.disabled = false;
-        error.textContent = message;
-      });
-    };
-    [formattingTools(input), input, saveButton, cancel, error].forEach(function (n) { box.appendChild(n); });
-    content.parentNode.insertBefore(box, content);
-    content.hidden = edit.hidden = true;
+    bar.appendChild(error);
+    editing.error = error;
+    input.value = m.content || '';
+    input.required = false;
+    input.setAttribute('aria-label', 'Edit message');
+    el('composer').querySelector('button[type="submit"]').textContent = 'Save';
     input.focus();
+  }
+
+  function finishEdit() {
+    if (!editing) return;
+    var previous = editing;
+    editing = null;
+    previous.content.hidden = false;
+    el('message').value = previous.draft;
+    el('message').required = true;
+    el('message').setAttribute('aria-label', 'Message');
+    el('editBar').hidden = true;
+    el('editBar').textContent = '';
+    el('composer').querySelector('button[type="submit"]').textContent = 'Send';
+    setReply(previous.reply);
+  }
+
+  function saveEdit(text) {
+    var current = editing, m = current.message;
+    var error = current.error;
+    if (!text && !(m.attachments || []).length) {
+      error.textContent = 'A message can’t be empty.';
+      return;
+    }
+    if (text === (m.content || '')) return finishEdit();
+    var button = el('composer').querySelector('button[type="submit"]');
+    sending = true;
+    button.disabled = true;
+    error.textContent = '';
+    api('/channels/' + current.channel + '/messages/' + m.id, function (updated) {
+      sending = false;
+      button.disabled = false;
+      m.content = updated.content;
+      current.content.textContent = '';
+      current.content.appendChild(formattedMessage(updated.content, updated));
+      current.edited.textContent = '(edited)';
+      if (editing === current) finishEdit();
+    }, { content: text }, 'PATCH', function (message) {
+      sending = false;
+      button.disabled = false;
+      error.textContent = message;
+    });
   }
 
   function card(title, text) {
@@ -1042,6 +1223,36 @@
     };
   });
 
+  // Offer visible choices on small screens while retaining native selects on desktop.
+  Object.keys(defaults).forEach(function (k) {
+    var select = el(k), label = select.parentNode;
+    if (!select.options || !label || !label.parentNode) return;
+    var group = node('fieldset', undefined, 'setting-choices');
+    var names = { dark: 'Theme', font: 'Font', size: 'Font size', media: 'Media', count: 'Messages per page' };
+    group.appendChild(node('legend', names[k]));
+    var buttons = [];
+    function sync() {
+      buttons.forEach(function (b) {
+        b.setAttribute('aria-pressed', String(b.value === select.value));
+      });
+    }
+    Array.prototype.forEach.call(select.options, function (option) {
+      var b = node('button', option.textContent);
+      b.type = 'button';
+      b.value = option.value;
+      b.onclick = function () {
+        select.value = b.value;
+        select.onchange();
+        sync();
+      };
+      buttons.push(b);
+      group.appendChild(b);
+    });
+    label.className = 'native-setting';
+    label.parentNode.insertBefore(group, label);
+    sync();
+  });
+
   el('home').onclick = function () { navigation++; pendingRoom = null; showDms(); };
   el('refreshChat').onclick = function () { feed(); };
   el('older').onclick = function () { if (oldest) { cursors.push(oldest); feed(false, 'top'); } };
@@ -1125,6 +1336,7 @@
   el('composer').onsubmit = function (e) {
     e.preventDefault();
     var text = el('message').value.trim(), target = room;
+    if (editing) { if (!sending) saveEdit(text); return; }
     if (!text || !target || sending) return;
     var button = e.target.querySelector('button[type="submit"]');
     var reference = replyTo;
@@ -1150,7 +1362,7 @@
   };
   setInterval(function () {
     if (document.hidden || Date.now() < nextFeedPoll) return;
-    if (room && !feedRequests && !cursors.length && !sending && !activeMessageMenu && !document.querySelector('.editor')) {
+    if (room && !feedRequests && !cursors.length && !sending && !editing && !activeMessageMenu) {
       nextFeedPoll = Date.now() + 2000;
       feed(true);
     }
@@ -1246,6 +1458,30 @@
   };
   document.onclick = closeMessageMenu;
 
+  function closeComposePicker() {
+    el('composePicker').hidden = true;
+    el('composePicker').textContent = '';
+    el('composeEmoji').setAttribute('aria-expanded', 'false');
+  }
+  el('composeEmoji').onclick = function () {
+    var panel = el('composePicker');
+    if (!panel.hidden) { closeComposePicker(); return; }
+    var picker = makeEmojiPicker(function (item) {
+      var input = el('message'), start = input.selectionStart || 0;
+      var end = typeof input.selectionEnd === 'number' ? input.selectionEnd : start;
+      var value = item[3] ? '<' + (item[3].animated ? 'a' : '') + ':' + item[1] + ':' + item[3].id + '>' : item[0];
+      if (input.value.length - (end - start) + value.length > 2000) return;
+      input.value = input.value.slice(0, start) + value + input.value.slice(end);
+      input.focus();
+      input.selectionStart = input.selectionEnd = start + value.length;
+      closeComposePicker();
+    });
+    panel.textContent = '';
+    panel.appendChild(picker.element);
+    panel.hidden = false;
+    el('composeEmoji').setAttribute('aria-expanded', 'true');
+    picker.search.focus();
+  };
   el('formatTools').appendChild(formattingTools(el('message')));
   apply();
   showDms();

@@ -51,6 +51,9 @@ textarea { width: 100%; }
 .reply { margin-top: 4px; }
 #replyBar { padding: 8px; border-left: 3px solid #4752c4; margin-bottom: 8px; }
 #replyBar button { margin-left: 8px; }
+#editBar { padding: 8px; border-left: 3px solid #4752c4; margin-bottom: 8px; }
+#editBar .original-message { margin: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+#editBar button { margin-left: 8px; }
 .flag { width: 1.3em; height: 1em; vertical-align: middle; }
 .content blockquote { margin: 4px 0; padding-left: 10px; border-left: 3px solid #888; }
 .embed { margin-top: 8px; }
@@ -110,6 +113,26 @@ body.dark { background: #2b2d33; color: #eee; }
   gap: 2px;
 }
 .emoji-grid button { min-height: 44px; font-size: 1.35em; }
+.inline-emoji, .picker-emoji {
+  display: inline-block;
+  width: 1.25em;
+  height: 1.25em;
+  object-fit: contain;
+  vertical-align: -0.25em;
+}
+.picker-emoji { width: 28px; height: 28px; vertical-align: middle; }
+.emoji-picker input, .emoji-picker select {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+}
+.compose-picker { max-width: 420px; padding: 8px 0; }
 .format-tools { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
 .format-tools button { min-height: 36px; padding: 4px 9px; font-size: .85em; }
 .format-tools button[aria-label="Bold"] { font-weight: bold; }
@@ -282,3 +305,79 @@ body.dark { background: #2b2d33; color: #eee; }
 .sidebar-is-collapsed #sideTitle { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .sidebar-is-collapsed .toggle-label { display: none; }
 .sidebar-is-collapsed .channels-toggle { justify-content: center; padding: 4px 0; }
+
+.rail-label, .back-to-directory, .setting-choices { display: none; }
+
+/* Use one reading pane on narrow and portrait tablet screens. */
+@media (max-width: 680px), (max-width: 900px) and (orientation: portrait) {
+  #app { display: block; height: 100%; overflow-y: auto; }
+  #rail, #rail.rail-is-collapsed, #sidebar, #sidebar.sidebar-is-collapsed {
+    width: 100%;
+    padding: 12px 16px;
+    overflow: visible;
+  }
+  #rail, #servers {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  #rail [hidden], #directory[hidden] { display: none !important; }
+  #rail .server, #rail .rail-toggle, #rail .folder-toggle {
+    width: 56px;
+    height: 56px;
+    min-height: 48px;
+    margin: 0;
+  }
+  #rail #home, #rail #settingsButton {
+    display: flex;
+    width: auto;
+    gap: 8px;
+    align-items: center;
+    padding: 8px 12px;
+    border-radius: 10px;
+  }
+  #rail #home img, #rail #settingsButton img { width: 32px; height: 32px; margin: 0; }
+  .rail-label { display: inline; }
+  #sidebar h1 { font-size: 1.35em; margin-bottom: 12px; }
+  .entry { min-height: 56px; padding: 10px 12px; border: 1px solid #8885; }
+  .dm-name { white-space: normal; overflow-wrap: anywhere; }
+  .channels-toggle { min-height: 48px; font-size: 1em; }
+  .sidebar-is-collapsed .toggle-label { display: inline; }
+  #chat { display: none; }
+  #app.conversation-open { overflow: hidden; }
+  .conversation-open #rail, .conversation-open #sidebar { display: none; }
+  .conversation-open #chat { display: flex; height: 100%; padding: 12px; }
+  .back-to-directory { display: block; width: 100%; margin-bottom: 8px; text-align: left; }
+  .bar h2 { width: 100%; font-size: 1.25em; }
+  .bar button { flex: 1 1 140px; }
+  button, select, textarea { min-height: 48px; }
+  .message { gap: 8px; padding-right: 50px; }
+  .message-menu-trigger { width: 48px; min-height: 48px; }
+  .message-menu-item, .reaction, .format-tools button, .profile-tabs button,
+  .organization-row button, .dialog-close { min-height: 48px; }
+  .dialog-close { width: 48px; height: 48px; }
+  .format-tools { gap: 6px; }
+  #composer { max-height: 52%; overflow-y: auto; }
+  #composer > button, #settings > button:not(.dialog-close), #forwardForm > button {
+    width: 100%;
+    margin: 4px 0;
+  }
+  #composer textarea { display: block; min-height: 64px; }
+  .modal { width: calc(100% - 16px); max-height: 94vh; }
+  .native-setting { display: none !important; }
+  .setting-choices {
+    display: block;
+    margin: 8px 0 16px;
+    padding: 8px;
+    border: 1px solid #8888;
+    border-radius: 8px;
+  }
+  .setting-choices button { display: block; width: 100%; margin: 4px 0; text-align: left; }
+  .setting-choices button[aria-pressed="true"] { border: 2px solid #737edb; font-weight: bold; }
+  .profile-sheet { grid-template-columns: 1fr; }
+  .organization-row { flex-wrap: wrap; }
+  .organization-row select { max-width: 100%; }
+  #folderForm { flex-direction: column; }
+  #folderName { min-height: 48px; }
+}

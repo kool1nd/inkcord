@@ -27,13 +27,31 @@ test('reply sends a reference and editing updates the original', () => {
   }]);
   find(s.el('feed'), e => e.className === 'message-menu-trigger').onclick();
   s.action('Edit').onclick();
-  const editor = find(s.el('feed'), e => e.className === 'editor');
-  const input = find(editor, e => e.tag === 'textarea');
+  const bar = s.el('editBar');
+  assert.equal(bar.hidden, false);
+  assert.ok(find(bar, e => e.className === 'original-message'));
+  assert.equal(find(s.el('feed'), e => e.className === 'content').hidden, true);
+  assert.equal(find(s.el('feed'), e => e.className === 'editor'), undefined);
+  const input = s.el('message');
+  assert.equal(input.value, 'Original');
   input.value = 'Updated';
-  editor.onsubmit({ preventDefault() {} });
+  s.el('composer').onsubmit({ preventDefault() {}, target: s.el('composer') });
   const patch = s.respond('/channels/10/messages/11', { content: 'Updated' });
   assert.equal(patch.method, 'PATCH');
   assert.equal(JSON.parse(patch.body).content, 'Updated');
+  assert.equal(bar.hidden, true);
+  assert.equal(find(s.el('feed'), e => e.className === 'content').hidden, false);
+});
+
+test('canceling an edit restores the unsent draft', () => {
+  const s = openMessage();
+  s.el('message').value = 'Unsent draft';
+  s.action('Edit').onclick();
+  s.el('message').value = 'Changed';
+  find(s.el('editBar'), e => e.tag === 'button' && e.textContent === 'Cancel').onclick();
+  assert.equal(s.el('message').value, 'Unsent draft');
+  assert.equal(s.el('editBar').hidden, true);
+  assert.ok(!s.requests.some(r => r.method === 'PATCH'));
 });
 
 test('forward selects a server channel and sends a reference', () => {
