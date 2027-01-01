@@ -306,65 +306,85 @@ body.dark { background: #2b2d33; color: #eee; }
 .sidebar-is-collapsed .toggle-label { display: none; }
 .sidebar-is-collapsed .channels-toggle { justify-content: center; padding: 4px 0; }
 
+/* The server strip stays above the conversation list and reading pane. */
 .rail-label, .back-to-directory, .setting-choices { display: none; }
+#app { display: block; position: relative; height: 100%; overflow: hidden; }
+#rail, #rail.rail-is-collapsed {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  width: auto;
+  height: 84px;
+  padding: 0;
+  overflow: hidden;
+}
+#rail #home, #rail #settingsButton {
+  position: absolute;
+  top: 8px;
+  width: 56px;
+  height: 56px;
+  margin: 0;
+}
+#rail #home { left: 8px; }
+#rail #settingsButton { right: 8px; }
+.server-strip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 72px;
+  right: 72px;
+  padding: 8px 4px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+  -webkit-overflow-scrolling: touch;
+}
+.server-strip .rail-toggle, #servers, .server-strip .server,
+.server-strip .server-folder, .server-strip .folder-servers {
+  display: inline-block;
+  vertical-align: top;
+}
+.server-strip .rail-toggle {
+  width: 44px;
+  height: 56px;
+  margin: 0 6px 0 0;
+}
+.server-strip .server, .server-strip .folder-toggle,
+.rail-is-collapsed .server, .rail-is-collapsed .rail-toggle {
+  width: 56px;
+  height: 56px;
+  margin: 0 8px 0 0;
+}
+.server-strip .folder-servers { border: 0; padding: 0; }
+.server-strip .folder-servers .server { width: 48px; height: 48px; }
+.server-strip [hidden] { display: none !important; }
+#sidebar, #sidebar.sidebar-is-collapsed {
+  position: absolute;
+  top: 84px;
+  bottom: 0;
+  left: 0;
+}
+#sidebar { width: 26%; }
+#chat {
+  position: absolute;
+  top: 84px;
+  bottom: 0;
+  right: 0;
+  left: 26%;
+}
+#sidebar.sidebar-is-collapsed + #chat { left: 44px; }
 
-/* Use one reading pane on narrow and portrait tablet screens. */
-@media (max-width: 680px), (max-width: 900px) and (orientation: portrait) {
-  #app { display: block; height: 100%; overflow-y: auto; }
-  #rail, #rail.rail-is-collapsed, #sidebar, #sidebar.sidebar-is-collapsed {
-    width: 100%;
-    padding: 12px 16px;
-    overflow: visible;
-  }
-  #rail, #servers {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-  }
-  #rail [hidden], #directory[hidden] { display: none !important; }
-  #rail .server, #rail .rail-toggle, #rail .folder-toggle {
-    width: 56px;
-    height: 56px;
-    min-height: 48px;
-    margin: 0;
-  }
-  #rail #home, #rail #settingsButton {
-    display: flex;
-    width: auto;
-    gap: 8px;
-    align-items: center;
-    padding: 8px 12px;
-    border-radius: 10px;
-  }
-  #rail #home img, #rail #settingsButton img { width: 32px; height: 32px; margin: 0; }
-  .rail-label { display: inline; }
-  #sidebar h1 { font-size: 1.35em; margin-bottom: 12px; }
-  .entry { min-height: 56px; padding: 10px 12px; border: 1px solid #8885; }
+@media (max-width: 900px) {
+  #sidebar { width: 32%; padding: 10px; }
+  #chat { left: 32%; padding: 10px; }
+  #sidebar.sidebar-is-collapsed + #chat { left: 44px; }
+  .entry, .channels-toggle, button, select, textarea { min-height: 48px; }
   .dm-name { white-space: normal; overflow-wrap: anywhere; }
-  .channels-toggle { min-height: 48px; font-size: 1em; }
-  .sidebar-is-collapsed .toggle-label { display: inline; }
-  #chat { display: none; }
-  #app.conversation-open { overflow: hidden; }
-  .conversation-open #rail, .conversation-open #sidebar { display: none; }
-  .conversation-open #chat { display: flex; height: 100%; padding: 12px; }
-  .back-to-directory { display: block; width: 100%; margin-bottom: 8px; text-align: left; }
-  .bar h2 { width: 100%; font-size: 1.25em; }
-  .bar button { flex: 1 1 140px; }
-  button, select, textarea { min-height: 48px; }
-  .message { gap: 8px; padding-right: 50px; }
   .message-menu-trigger { width: 48px; min-height: 48px; }
-  .message-menu-item, .reaction, .format-tools button, .profile-tabs button,
-  .organization-row button, .dialog-close { min-height: 48px; }
+  .message { padding-right: 50px; }
+  .format-tools button, .reaction, .profile-tabs button { min-height: 48px; }
   .dialog-close { width: 48px; height: 48px; }
-  .format-tools { gap: 6px; }
-  #composer { max-height: 52%; overflow-y: auto; }
-  #composer > button, #settings > button:not(.dialog-close), #forwardForm > button {
-    width: 100%;
-    margin: 4px 0;
-  }
-  #composer textarea { display: block; min-height: 64px; }
-  .modal { width: calc(100% - 16px); max-height: 94vh; }
   .native-setting { display: none !important; }
   .setting-choices {
     display: block;
@@ -375,9 +395,18 @@ body.dark { background: #2b2d33; color: #eee; }
   }
   .setting-choices button { display: block; width: 100%; margin: 4px 0; text-align: left; }
   .setting-choices button[aria-pressed="true"] { border: 2px solid #737edb; font-weight: bold; }
-  .profile-sheet { grid-template-columns: 1fr; }
-  .organization-row { flex-wrap: wrap; }
-  .organization-row select { max-width: 100%; }
-  #folderForm { flex-direction: column; }
-  #folderName { min-height: 48px; }
 }
+
+/* Very narrow screens can still open the full-width reading pane. */
+@media (max-width: 480px) {
+  #sidebar, #sidebar.sidebar-is-collapsed { width: 100%; padding: 12px; }
+  #chat { display: none; }
+  #app.conversation-open #sidebar { display: none; }
+  #app.conversation-open #chat { display: flex; left: 0; }
+  .back-to-directory { display: block; width: 100%; margin-bottom: 8px; text-align: left; }
+  #composer { max-height: 52%; overflow-y: auto; }
+  .profile-sheet { grid-template-columns: 1fr; }
+}
+
+.rail-label, .back-to-directory, .setting-choices { display: none; }
+
