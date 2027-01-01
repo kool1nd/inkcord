@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const { setup } = require('./ui-helpers');
 
 function servers(ui) {
@@ -10,20 +11,11 @@ function servers(ui) {
   return ui.el('servers').children;
 }
 
-test('server toggle hides the server list and restores its state after reload', () => {
-  const ui = setup();
-  servers(ui);
-  const toggle = ui.el('toggleServers');
-  assert.equal(ui.el('servers').hidden, false);
-  toggle.onclick();
-  assert.equal(ui.el('servers').hidden, true);
-  assert.equal(ui.el('rail').className, 'rail-is-collapsed');
-  assert.equal(toggle['aria-expanded'], 'false');
-  assert.equal(toggle['aria-label'], 'Expand servers');
-  const reloaded = setup(ui.storage);
-  assert.equal(reloaded.el('servers').hidden, true);
-  reloaded.el('toggleServers').onclick();
-  assert.equal(reloaded.el('servers').hidden, false);
+test('servers stay visible even with an old collapsed preference', () => {
+  const ui = setup({ inkcord_sidebar_collapsed: JSON.stringify({ servers: true, channels: {} }) });
+  assert.equal(servers(ui).length, 2);
+  assert.notEqual(ui.el('servers').hidden, true);
+  assert.doesNotMatch(fs.readFileSync('public/index.html', 'utf8'), /toggleServers/);
 });
 
 test('channel collapse is per server and leaves direct messages visible', () => {

@@ -41,16 +41,9 @@
   };
 
   function updateSidebarToggles() {
-    var servers = el('toggleServers'), channels = el('toggleChannels');
-    var serversHidden = !!sidebarCollapsed.servers;
+    var channels = el('toggleChannels');
     var channelsHidden = guild ? !!sidebarCollapsed.channels[guild.id] : !!sidebarCollapsed.directMessages;
-    el('rail').className = serversHidden ? 'rail-is-collapsed' : '';
     el('sidebar').className = channelsHidden ? 'sidebar-is-collapsed' : '';
-    el('servers').hidden = serversHidden;
-    servers.textContent = serversHidden ? '›' : '‹';
-    servers.setAttribute('aria-expanded', String(!serversHidden));
-    servers.setAttribute('aria-label', serversHidden ? 'Expand servers' : 'Collapse servers');
-    servers.title = serversHidden ? 'Expand servers' : 'Collapse servers';
     var sectionName = guild ? 'Channels' : 'Direct messages';
     channels.textContent = '';
     channels.appendChild(node('span', channelsHidden ? '›' : '‹', 'toggle-arrow'));
@@ -60,11 +53,6 @@
     channels.setAttribute('aria-expanded', String(!channelsHidden));
     el('directory').hidden = channelsHidden;
   }
-  el('toggleServers').onclick = function () {
-    sidebarCollapsed.servers = !sidebarCollapsed.servers;
-    save('inkcord_sidebar_collapsed', sidebarCollapsed);
-    updateSidebarToggles();
-  };
   el('toggleChannels').onclick = function () {
     if (guild) sidebarCollapsed.channels[guild.id] = !sidebarCollapsed.channels[guild.id];
     else sidebarCollapsed.directMessages = !sidebarCollapsed.directMessages;
@@ -208,7 +196,6 @@
       var count = item.servers.reduce(function (total, id) { return total + pingCount(serverById(id)); }, 0);
       pingBadge(toggle, count);
       toggle.setAttribute('aria-label', item.name + (count ? ', ' + count + ' direct pings' : ''));
-      toggle.title = item.name;
       toggle.onclick = function () {
         expanded[item.id] = !expanded[item.id];
         save('inkcord_expanded', expanded); renderServers();
@@ -484,7 +471,7 @@
     flush();
   }
 
-  function formattedMessage(text, message) {
+  function formattedMessage(text, message, inlineOnly) {
     var fragment = document.createDocumentFragment();
     if (!text) return fragment;
     message = message || {};
@@ -527,6 +514,10 @@
         parent.appendChild(item);
       });
     }
+    if (inlineOnly) {
+      inline(fragment, String(text).replace(/\s+/g, ' ').trim());
+      return fragment;
+    }
     var lines = String(text || '').split('\n'), list = null;
     for (var i = 0; i < lines.length; i++) {
       var line = lines[i], block, match;
@@ -558,8 +549,19 @@
 
   function formattingTools(input) {
     var tools = node('div', '', 'format-tools');
-    tools.setAttribute('role', 'toolbar');
+    tools.setAttribute('role', 'group');
     tools.setAttribute('aria-label', 'Text formatting');
+    var more = node('button', 'More formatting', 'format-more');
+    var extra = node('div', '', 'format-extra');
+    more.type = 'button';
+    more.setAttribute('aria-expanded', 'false');
+    extra.hidden = true;
+    extra.setAttribute('role', 'group');
+    extra.setAttribute('aria-label', 'More formatting');
+    more.onclick = function () {
+      extra.hidden = !extra.hidden;
+      more.setAttribute('aria-expanded', String(!extra.hidden));
+    };
     function apply(before, after, linePrefix) {
       var start = input.selectionStart, end = input.selectionEnd, value = input.value;
       var selected = value.slice(start, end), replacement, selectionStart, selectionEnd;
@@ -582,17 +584,19 @@
       input.dispatchEvent(new Event('input', { bubbles: true }));
     }
     [
-      ['B', 'Bold', '**', '**'], ['I', 'Italic', '*', '*'],
-      ['U', 'Underline', '__', '__'], ['S', 'Strikethrough', '~~', '~~'],
+      ['Bold', 'Bold', '**', '**'], ['Italic', 'Italic', '*', '*'],
+      ['Underline', 'Underline', '__', '__'], ['S', 'Strikethrough', '~~', '~~'],
       ['Code', 'Inline code', '`', '`'], ['Spoiler', 'Spoiler', '||', '||'],
       ['• List', 'Bulleted list', '- ', '', true], ['1. List', 'Numbered list', '1. ', '', true],
       ['Quote', 'Block quote', '> ', '', true]
-    ].forEach(function (tool) {
+    ].forEach(function (tool, index) {
       var button = node('button', tool[0]);
       button.type = 'button'; button.title = tool[1]; button.setAttribute('aria-label', tool[1]);
       button.onclick = function () { apply(tool[2], tool[3], tool[4]); };
-      tools.appendChild(button);
+      (index < 3 ? tools : extra).appendChild(button);
     });
+    tools.appendChild(more);
+    tools.appendChild(extra);
     input.addEventListener('keydown', function (e) {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
       var key = e.key.toLowerCase(), marker = { b: '**', i: '*', u: '__' }[key];
@@ -952,8 +956,12 @@
         quote.setAttribute('role', 'button');
         quote.tabIndex = 0;
         quote.setAttribute('aria-label', 'Go to replied-to message');
-        quote.onclick = function () { jumpToReply(reference, ref); };
+        quote.onclick = function (e) {
+          if (e && e.target && e.target.closest && e.target.closest('a, .spoiler')) return;
+          jumpToReply(reference, ref);
+        };
         quote.onkeydown = function (e) {
+          if (e.target && e.target !== quote) return;
           if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); jumpToReply(reference, ref); }
         };
       }
@@ -963,7 +971,9 @@
       if (ref && ref.author) quote.appendChild(node('span', displayName(ref.author), 'reply-author'));
       var preview = ref ? (ref.content || ((ref.attachments || []).length ? 'Attachment' :
         (ref.embeds || []).length ? 'Embed' : 'Message')) : 'Original message unavailable';
-      quote.appendChild(node('span', preview.replace(/\s+/g, ' ').trim(), 'reply-excerpt'));
+      var excerpt = node('span', '', 'reply-excerpt');
+      excerpt.appendChild(formattedMessage(preview, ref, true));
+      quote.appendChild(excerpt);
       body.appendChild(quote);
     }
     body.appendChild(name);
@@ -1263,7 +1273,10 @@
     bar.hidden = !message;
     bar.textContent = '';
     if (!message) return;
-    bar.appendChild(node('span', 'Replying to ' + displayName(message.author) + ': ' + (message.content || 'Attachment')));
+    bar.appendChild(node('span', 'Replying to ' + displayName(message.author) + ': '));
+    var excerpt = node('span', '', 'reply-excerpt');
+    excerpt.appendChild(formattedMessage(message.content || 'Attachment', message, true));
+    bar.appendChild(excerpt);
     var cancel = node('button', 'Cancel');
     cancel.type = 'button';
     cancel.onclick = function () { setReply(null); };

@@ -133,8 +133,10 @@ body.dark { background: #2b2d33; color: #eee; }
   border-radius: 6px;
 }
 .compose-picker { max-width: 420px; padding: 8px 0; }
-.format-tools { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
-.format-tools button { min-height: 36px; padding: 4px 9px; font-size: .85em; }
+.format-tools { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; align-items: center; }
+.format-tools button { min-height: 44px; min-width: 44px; padding: 6px 10px; font-size: 1em; }
+.format-extra { display: flex; flex: 1 0 100%; flex-wrap: wrap; gap: 6px; padding: 6px 0; }
+.format-more[aria-expanded="true"] { border-width: 2px; }
 .format-tools button[aria-label="Bold"] { font-weight: bold; }
 .format-tools button[aria-label="Italic"] { font-style: italic; }
 .format-tools button[aria-label="Underline"] { text-decoration: underline; }
@@ -194,20 +196,20 @@ body.dark { background: #2b2d33; color: #eee; }
   .message-highlight { animation-duration: .1s; }
 }
 @media (max-width: 600px) {
-  .format-tools button { min-height: 44px; }
+  .format-tools button { min-height: 48px; }
 }
 
 #home img, #settingsButton img { width: 32px; height: 32px; margin: auto; object-fit: contain; }
 #home, #settingsButton { display: grid; place-items: center; }
 .dark #settingsButton img { filter: invert(1); }
 .server-folder { margin-bottom: 8px; }
-.folder-toggle { width: 56px; min-height: 56px; border: 1px solid #888; border-radius: 12px; background: transparent; padding: 4px 2px; }
+.folder-toggle { width: 56px; min-height: 56px; box-sizing: border-box; border: 1px solid #888; border-radius: 12px; background: transparent; padding: 4px; }
 .server, .folder-toggle { position: relative; }
 .server { overflow: visible; }
 .server img { border-radius: inherit; }
 .ping-badge { position: absolute; right: -4px; bottom: -4px; min-width: 18px; height: 18px; padding: 0 3px; box-sizing: border-box; display: grid; place-items: center; border: 2px solid #212328; border-radius: 12px; background: #f23f43; color: white; font-size: 10px; font-weight: bold; line-height: 1; pointer-events: none; }
 .message-page-control { display: flex; justify-content: center; padding: 4px 0; }
-.folder-name { min-width: 0; overflow: hidden; overflow-wrap: anywhere; font-size: 11px; line-height: 1.15; text-align: left; }
+.folder-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; max-width: 100%; min-width: 0; overflow: hidden; white-space: normal; overflow-wrap: anywhere; font-size: 10px; line-height: 1.1; text-align: center; }
 .channel-category { margin: 14px 0 4px; font-size: .85em; padding: 0 10px; }
 .folder-servers { padding-top: 6px; border-left: 2px solid #8886; padding-left: 2px; }
 .folder-servers .server { width: 50px; height: 50px; }
@@ -294,13 +296,9 @@ body.dark { background: #2b2d33; color: #eee; }
 
 .inkcord-wordmark img { display: inline-block; width: 32px; height: 32px; margin-right: 8px; vertical-align: middle; }
 
-.rail-toggle { display: block; width: 56px; min-height: 32px; margin: 0 0 8px; padding: 0; border-color: #8888; }
 .channels-toggle { width: 100%; min-height: 36px; margin-bottom: 8px; padding: 4px 6px; font-size: .85em; text-align: left; border-color: #8888; }
 .channels-toggle { display: flex; align-items: center; gap: 6px; }
 .toggle-arrow { font-size: 1.3em; line-height: 1; }
-#rail.rail-is-collapsed { width: 48px; padding: 6px; }
-.rail-is-collapsed .server, .rail-is-collapsed .rail-toggle { width: 36px; }
-.rail-is-collapsed .server { height: 36px; min-height: 36px; }
 #sidebar.sidebar-is-collapsed { width: 44px; padding: 4px; }
 .sidebar-is-collapsed #sideTitle { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .sidebar-is-collapsed .toggle-label { display: none; }
@@ -308,14 +306,12 @@ body.dark { background: #2b2d33; color: #eee; }
 
 /* The server strip stays above the conversation list and reading pane. */
 .rail-label, .back-to-directory, .setting-choices { display: none; }
-#app { display: block; position: relative; height: 100%; overflow: hidden; }
-#rail, #rail.rail-is-collapsed {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
+#app { display: grid; grid-template-rows: auto minmax(0, 1fr); position: relative; height: 100%; overflow: hidden; }
+#rail {
+  position: relative;
+  grid-area: 1 / 1;
   width: auto;
-  height: 84px;
+  min-height: 84px;
   padding: 0;
   overflow: hidden;
 }
@@ -329,46 +325,41 @@ body.dark { background: #2b2d33; color: #eee; }
 #rail #home { left: 8px; }
 #rail #settingsButton { right: 8px; }
 .server-strip {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 72px;
-  right: 72px;
+  position: relative;
+  margin: 0 72px;
+  min-height: 84px;
   padding: 8px 4px 0;
   overflow-x: auto;
   overflow-y: hidden;
   white-space: nowrap;
   -webkit-overflow-scrolling: touch;
 }
-.server-strip .rail-toggle, #servers, .server-strip .server,
+#servers, .server-strip .server,
 .server-strip .server-folder, .server-strip .folder-servers {
   display: inline-block;
   vertical-align: top;
 }
-.server-strip .rail-toggle {
-  width: 44px;
-  height: 56px;
-  margin: 0 6px 0 0;
-}
-.server-strip .server, .server-strip .folder-toggle,
-.rail-is-collapsed .server, .rail-is-collapsed .rail-toggle {
+.server-strip .server, .server-strip .folder-toggle {
   width: 56px;
   height: 56px;
   margin: 0 8px 0 0;
 }
+.server-strip .folder-toggle { width: 56px; height: 56px; min-height: 56px; padding: 4px; border-radius: 12px; }
 .server-strip .folder-servers { border: 0; padding: 0; }
 .server-strip .folder-servers .server { width: 48px; height: 48px; }
 .server-strip [hidden] { display: none !important; }
 #sidebar, #sidebar.sidebar-is-collapsed {
   position: absolute;
-  top: 84px;
+  grid-area: 2 / 1;
+  top: 0;
   bottom: 0;
   left: 0;
 }
 #sidebar { width: 26%; }
 #chat {
   position: absolute;
-  top: 84px;
+  grid-area: 2 / 1;
+  top: 0;
   bottom: 0;
   right: 0;
   left: 26%;

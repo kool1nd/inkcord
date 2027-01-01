@@ -57,7 +57,16 @@ test('formatting controls wrap selections and prefix multiple lines', () => {
     focus() {}, dispatchEvent(event) { this.lastEvent = event.type; }
   };
   const tools = context.formattingTools(input);
-  tools.children.find(b => b.attrs['aria-label'] === 'Bulleted list').onclick();
+  const more = tools.children.find(b => b.text === 'More formatting');
+  const extra = tools.children.find(b => b.className === 'format-extra');
+  assert.equal(extra.hidden, true);
+  more.onclick();
+  assert.equal(extra.hidden, false);
+  assert.equal(more.attrs['aria-expanded'], 'true');
+  extra.children.find(b => b.attrs['aria-label'] === 'Bulleted list').onclick();
+  more.onclick();
+  assert.equal(extra.hidden, true);
+  assert.equal(more.attrs['aria-expanded'], 'false');
   assert.equal(input.value, '- one\n- two');
   assert.equal(input.lastEvent, 'input');
   input.selectionStart = 2; input.selectionEnd = 5;

@@ -16,6 +16,17 @@ function open(messages) {
   return s;
 }
 
+test('formats only the reply excerpt while leaving the author name literal', () => {
+  const s = open([message('30', { type: 19, message_reference: { message_id: '20', channel_id: '10' },
+    referenced_message: message('20', { author: { id: '2', username: '**Alex**' }, content: '**Hello**\n*there*' }) })]);
+  const preview = find(s.el('feed'), c => c.className === 'reply-preview');
+  const author = find(preview, c => c.className === 'reply-author');
+  const excerpt = find(preview, c => c.className === 'reply-excerpt');
+  assert.equal(author.textContent, '**Alex**');
+  assert.ok(find(find(excerpt, c => c.tag === 'strong'), c => c.tag === 'text' && c.textContent === 'Hello'));
+  assert.ok(find(find(excerpt, c => c.tag === 'em'), c => c.tag === 'text' && c.textContent === 'there'));
+});
+
 test('a reply scrolls to an original already on the page', () => {
   const s = open([message('30', { type: 19, message_reference: { message_id: '20', channel_id: '10' },
     referenced_message: message('20') }), message('20')]);
