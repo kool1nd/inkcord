@@ -70,3 +70,5 @@ inkcord/
 ## Important
 
 **Using a Discord user token this way violates Discord’s Terms of Service.** Account action is possible. Use at your own risk and never share your token.
+
+<img width="552" height="288" alt="image" src="https://github.com/user-attachments/assets/172e9203-84ad-4e78-82d9-e1fb92b2588b" />
