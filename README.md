@@ -10,7 +10,7 @@
 
 ---
 
-Live Site: [inkcord.onrender.com](inkcord.onrender.com)
+Live Site: [inkcord.onrender.com](inkcord.onrender.com) (free plan)
 
 ---
 
