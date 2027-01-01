@@ -65,4 +65,4 @@ inkcord/
 
 ## Important
 
-**Using a Discord user token this way violates Discord’s Terms of Service.** Official bots are the supported path. Account action is possible. Use at your own risk and never share your token.
+**Using a Discord user token this way violates Discord’s Terms of Service.** Account action is possible. Use at your own risk and never share your token.
