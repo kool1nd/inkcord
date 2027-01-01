@@ -10,6 +10,10 @@
 
 ---
 
+Live Site: [inkcord.onrender.com](inkcord.onrender.com) (free plan)
+
+---
+
 ## Features
 
 - Direct messages and group DMs from Discord
