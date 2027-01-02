@@ -44,7 +44,7 @@ const types = {
 };
 const routes = [
   ['GET', /^\/guilds\/\d+\/threads\/active$/],
-  ['GET', /^\/channels\/\d+\/threads\/archived\/public\?limit=50(&before=[^&]+)?$/],
+  ['GET', /^\/channels\/\d+\/threads\/archived\/public\?(?:limit=50(?:&before=[^&]+)?|before=[^&]+&limit=50)$/],
   ['POST', /^\/channels\/\d+\/threads$/],
   ['GET', /^\/users\/@me(\/guilds|\/channels|\/settings|\/relationships|\/badges)?$/],
   ['PATCH', /^\/users\/@me\/settings$/],

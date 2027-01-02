@@ -24,7 +24,7 @@ function setup() {
     querySelectorAll: () => [], querySelector: () => null
   };
   class XHR {
-    open(method, url) { this.url = url; }
+    open(method, url) { this.method = method; this.url = url; }
     setRequestHeader() {}
     send() { requests.push(this); }
   }
@@ -39,7 +39,7 @@ function setup() {
     const r = requests.splice(i, 1)[0];
     r.status = 200; r.responseText = JSON.stringify(data); r.onload();
   }
-  return { get, respond, storage };
+  return { get, respond, storage, requests };
 }
 
 test('Discord folders determine server grouping and order', () => {
@@ -113,7 +113,13 @@ test('settings close from the backdrop and profiles expose badge details', () =>
     return el.children.map(child => find(child, cls)).find(Boolean);
   }
   find(s.get('feed'), 'avatar').onclick();
-  s.respond('/users/2', { id: '2', username: 'Alex', games: ['One', 'Two'] });
+  const profilePath = '/users/2/profile?with_mutual_guilds=true&with_mutual_friends=true';
+  const profileRequest = s.requests.find(r => r.url === '/api' + profilePath);
+  assert.equal(profileRequest.method, 'GET');
+  s.respond(profilePath, {
+    user: { id: '2', username: 'Alex', games: ['One', 'Two'] }, user_profile: { bio: 'Hello' },
+    mutual_friends: [{ id: '1' }]
+  });
   assert.equal(s.get('profile').hidden, false);
   const badges = find(s.get('profileBody'), 'profile-badges');
   const badge = badges.children.find(child => child.textContent === 'Games played');
