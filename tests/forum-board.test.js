@@ -22,8 +22,16 @@ test('forum channels list their own active and archived posts and open replies',
     { id: '10', parent_id: '3', name: 'Question', applied_tags: ['8'] },
     { id: '11', parent_id: '4', name: 'Unrelated' }
   ] });
-  ui.respond('/channels/3/threads/archived/public?limit=50', { threads: [], has_more: false });
+  ui.respond('/channels/3/threads/archived/public?limit=50', {
+    threads: [{ id: '12', name: 'Archived question', thread_metadata: { archive_timestamp: '2026-06-01T10:00:00.000Z' } }],
+    has_more: true
+  });
   assert.equal(ui.el('activePosts').children.length, 1);
+  ui.el('morePosts').onclick();
+  assert.ok(ui.requests.some(r => r.url === '/api/channels/3/threads/archived/public?limit=50&before=2026-06-01T10%3A00%3A00.000Z'));
+  ui.respond('/channels/3/threads/archived/public?limit=50&before=2026-06-01T10%3A00%3A00.000Z', {
+    threads: [], has_more: false
+  });
   find(ui.el('activePosts'), e => e.className === 'board-post').onclick();
   assert.equal(ui.el('postBoard').hidden, true);
   assert.equal(ui.el('backToBoard').hidden, false);

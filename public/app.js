@@ -1366,7 +1366,8 @@
 
   function profile(id) {
     var gid = room && room.guild;
-    api('/users/' + id, function (u) {
+    api('/users/' + id + '/profile?with_mutual_guilds=true&with_mutual_friends=true', function (data) {
+      var u = data.user ? Object.assign({}, data, data.user, data.user_profile || {}) : data;
       var box = el('profileBody'), banner = node('div', '', 'profile-banner');
       box.textContent = '';
       var sheet = node('div', '', 'profile-sheet');
