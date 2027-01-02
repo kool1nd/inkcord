@@ -43,6 +43,9 @@ const types = {
   svg: 'image/svg+xml'
 };
 const routes = [
+  ['GET', /^\/guilds\/\d+\/threads\/active$/],
+  ['GET', /^\/channels\/\d+\/threads\/archived\/public\?limit=50(&before=[^&]+)?$/],
+  ['POST', /^\/channels\/\d+\/threads$/],
   ['GET', /^\/users\/@me(\/guilds|\/channels|\/settings|\/relationships|\/badges)?$/],
   ['PATCH', /^\/users\/@me\/settings$/],
   ['GET', /^\/users\/\d+(\/(profile|badges))?(\?.*)?$/],

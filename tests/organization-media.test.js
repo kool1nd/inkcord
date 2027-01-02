@@ -5,7 +5,7 @@ const vm = require('node:vm');
 
 function setup() {
   class Element {
-    constructor(tag) { this.tag = tag; this.children = []; this.style = {}; this.hidden = true; this.value = ''; }
+    constructor(tag) { this.tag = tag; this.children = []; this.style = {}; this.hidden = true; this.value = ''; this.classList = { add() {}, remove() {} }; }
     appendChild(child) { this.children.push(child); return child; }
     set textContent(value) { this.text = value; this.children = []; }
     get textContent() { return this.text || ''; }
@@ -57,7 +57,7 @@ test('Discord folders determine server grouping and order', () => {
   ]);
   const rail = s.get('servers').children;
   assert.equal(rail[0].title, 'Gamma');
-  assert.equal(rail[1].children[0].title, 'Games');
+  assert.equal(rail[1].children[0].children[0].textContent, 'Games');
   rail[1].children[0].onclick();
   const children = s.get('servers').children[1].children[1].children;
   assert.deepEqual(children.map(c => c.title), ['Beta', 'Alpha']);

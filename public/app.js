@@ -23,6 +23,7 @@
   var guild = null, room = null, cursors = [], oldest = null, roles = {}, me = null, ticket = 0;
   var renderedMessages = {};
   var channelNames = {}, lastMessageState = '', sending = false, replyTo = null, drafts = {}, editing = null;
+  var channelNameLoads = {};
   var feedRequests = 0, nextFeedPoll = 0;
   var guilds = [], forwardMessage = null, forwardTarget = null, forwardTicket = 0;
   var activeMessageMenu = null;
@@ -32,6 +33,8 @@
   var loadedImages = {}, selectedServer = null, localProfiles = load('inkcord_profile_details', {});
   var pendingRoom = load('inkcord_last_room', null), guildsLoaded = false, navigation = 0;
   var dmRead = {};
+  var channelRead = {}, refreshChannels = null;
+  var activeBoard = null, boardTicket = 0, boardCursor = null, boardLoading = false;
   var sidebarCollapsed = load('inkcord_sidebar_collapsed', { servers: false, directMessages: false, channels: {} });
   sidebarCollapsed.channels = sidebarCollapsed.channels || {};
 
@@ -122,11 +125,12 @@
     var b = node('button', label, 'entry' + (on ? ' on' : ''));
     b.onclick = click;
     el('directory').appendChild(b);
+    return b;
   }
   function mark(button) {
     var all = document.querySelectorAll('.server'), i;
-    for (i = 0; i < all.length; i++) all[i].className = 'server' + (all[i] === el('home') && dms.some(dmUnread) ? ' has-unread' : '');
-    button.className = 'server on' + (button === el('home') && dms.some(dmUnread) ? ' has-unread' : '');
+    for (i = 0; i < all.length; i++) all[i].classList.remove('on');
+    button.classList.add('on');
   }
 
   // Discord supplies an ordered list of folders and standalone guild entries.
@@ -179,7 +183,7 @@
     function serverButton(id, parent) {
       var g = serverById(id);
       if (!g) return;
-      var b = node('button', '', 'server' + (selectedServer === id ? ' on' : ''));
+      var b = node('button', '', 'server' + (g.icon ? ' has-image' : ' no-image') + (selectedServer === id ? ' on' : ''));
       var count = pingCount(g);
       b.title = g.name; b.setAttribute('aria-label', g.name + (count ? ', ' + count + ' direct pings' : ''));
       picture(b, g.icon && cdn('icons', g.id, g.icon, 128), g.name);
@@ -267,6 +271,7 @@
   function showDms() {
     closeComposePicker();
     guild = null;
+    refreshChannels = null;
     updateSidebarToggles();
     selectedServer = null;
     mark(el('home'));
@@ -294,7 +299,7 @@
     var categories = channels.filter(function (c) { return c.type === 4; }).sort(order);
     var sections = categories.map(function (c) { return { category: c, channels: [] }; });
     var root = { category: null, channels: [] };
-    channels.filter(function (c) { return c.type === 0 || c.type === 5; }).sort(order).forEach(function (c) {
+    channels.filter(function (c) { return c.type === 0 || c.type === 5 || c.type === 15; }).sort(order).forEach(function (c) {
       var section = sections.filter(function (s) { return s.category.id === c.parent_id; })[0] || root;
       section.channels.push(c);
     });
@@ -304,6 +309,8 @@
     closeComposePicker();
     var currentNavigation = ++navigation;
     guild = g;
+    if (!restoreId) el('app').className = '';
+    refreshChannels = null;
     updateSidebarToggles();
     el('sideTitle').textContent = g.name;
     el('directory').textContent = '';
@@ -313,34 +320,213 @@
     api('/guilds/' + g.id + '/channels', function (list) {
       if (guild !== g) return;
       list.forEach(function (c) { channelNames[c.id] = c.name; });
+      function updateChannelReads(channels) {
+        channels.forEach(function (c) {
+          if (c.type === 0 || c.type === 5 || c.type === 15) {
+            if (!Object.prototype.hasOwnProperty.call(channelRead, c.id)) {
+              channelRead[c.id] = c.last_message_id || '';
+            } else if (c.last_message_id && room && room.id === c.id && !document.hidden &&
+                       compareMessageIds(c.last_message_id, channelRead[c.id]) > 0) {
+              channelRead[c.id] = c.last_message_id;
+            }
+          }
+        });
+        if (me) save('inkcord_channel_read_' + me.id, channelRead);
+      }
+      updateChannelReads(list);
       if (restoreId && currentNavigation === navigation) {
         var previous = list.filter(function (c) { return c.id === restoreId && (c.type === 0 || c.type === 5); })[0];
         if (previous) open({ id: previous.id, name: '# ' + previous.name, guild: g.id });
+        else {
+          var saved = load('inkcord_last_room', null);
+          var parent = saved && list.filter(function (c) {
+            return c.type === 15 && (c.id === restoreId || c.id === saved.parentBoard);
+          })[0];
+          if (parent) {
+            openBoard(parent, g.id);
+            if (saved.parentBoard && saved.id === restoreId) {
+              open({ id: restoreId, name: saved.name || 'Post', guild: g.id, parentBoard: parent.id });
+            }
+          }
+        }
       }
       function draw() {
         el('directory').textContent = '';
         channelSections(list).forEach(function (section) {
           if (section.category) el('directory').appendChild(node('h2', section.category.name, 'channel-category'));
           section.channels.forEach(function (c) {
-            entry('# ' + c.name, room && room.id === c.id, function () {
+            var unread = !!(c.last_message_id && compareMessageIds(c.last_message_id, channelRead[c.id]) > 0);
+            var button = entry((c.type === 15 ? '▤ ' : '# ') + c.name, (room && room.id === c.id) || (activeBoard && activeBoard.id === c.id), function () {
+              if (c.type === 15) { openBoard(c, g.id); draw(); return; }
+              if (c.last_message_id) {
+                channelRead[c.id] = c.last_message_id;
+                if (me) save('inkcord_channel_read_' + me.id, channelRead);
+              }
               open({ id: c.id, name: '# ' + c.name, guild: g.id });
               draw();
             });
+            button.className += ' channel-entry' + (unread ? ' has-channel-unread' : '');
+            if (unread) button.setAttribute('aria-label', c.name + ', unread messages');
           });
         });
       }
+      refreshChannels = function () {
+        api('/guilds/' + g.id + '/channels', function (fresh) {
+          if (guild !== g || !Array.isArray(fresh)) return;
+          if (JSON.stringify(fresh) === JSON.stringify(list)) return;
+          list = fresh;
+          updateChannelReads(list);
+          draw();
+        });
+      };
       draw();
     });
   }
+
+  function boardMode(enabled) {
+    el('postBoard').hidden = !enabled;
+    el('feed').hidden = enabled;
+    el('composer').hidden = enabled;
+    el('backToBoard').hidden = enabled || !activeBoard;
+  }
+
+  function openBoard(channel, guildId) {
+    if (room) drafts[room.id] = el('message').value;
+    closeComposePicker();
+    closeMessageMenu();
+    if (editing) finishEdit();
+    navigation++;
+    ticket++;
+    room = null;
+    activeBoard = { id: channel.id, name: channel.name, guild: guildId, channel: channel };
+    el('app').className = 'conversation-open';
+    el('chatTitle').textContent = channel.name;
+    el('boardTopic').textContent = channel.topic || '';
+    el('boardTopic').hidden = !channel.topic;
+    el('postForm').hidden = true;
+    boardMode(true);
+    if (me) save('inkcord_last_room', { id: channel.id, guild: guildId, user: me.id });
+    loadBoard();
+  }
+
+  function renderPosts(target, posts, channel) {
+    posts.forEach(function (post) {
+      var card = node('button', '', 'board-post');
+      card.type = 'button';
+      card.appendChild(node('strong', post.name || 'Untitled post'));
+      var tags = (post.applied_tags || []).map(function (id) {
+        var tag = (channel.available_tags || []).filter(function (t) { return t.id === id; })[0];
+        return tag && tag.name;
+      }).filter(Boolean);
+      var details = [];
+      if (tags.length) details.push(tags.join(', '));
+      if (typeof post.message_count === 'number') details.push(post.message_count + ' messages');
+      if (post.thread_metadata && post.thread_metadata.archived) details.push('Archived');
+      if (details.length) card.appendChild(node('span', details.join(' · '), 'board-meta'));
+      card.onclick = function () {
+        open({ id: post.id, name: post.name || 'Post', guild: activeBoard.guild, parentBoard: activeBoard.id });
+      };
+      target.appendChild(card);
+    });
+  }
+
+  function loadBoard() {
+    if (!activeBoard) return;
+    var board = activeBoard, mine = ++boardTicket;
+    boardCursor = null;
+    boardLoading = true;
+    el('activePosts').textContent = '';
+    el('archivedPosts').textContent = '';
+    el('morePosts').hidden = true;
+    el('boardStatus').textContent = 'Loading posts…';
+    api('/guilds/' + board.guild + '/threads/active', function (data) {
+      if (mine !== boardTicket || activeBoard !== board) return;
+      var posts = (data.threads || []).filter(function (t) { return t.parent_id === board.id; });
+      renderPosts(el('activePosts'), posts, board.channel);
+      if (!posts.length) el('activePosts').appendChild(node('p', 'No active posts.'));
+      el('boardStatus').textContent = '';
+    }, null, 'GET', function (error) {
+      if (mine === boardTicket) el('boardStatus').textContent = error;
+    });
+    loadArchived(board, mine);
+  }
+
+  function loadArchived(board, mine) {
+    var path = '/channels/' + board.id + '/threads/archived/public?limit=50' +
+      (boardCursor ? '&before=' + encodeURIComponent(boardCursor) : '');
+    boardLoading = true;
+    el('morePosts').disabled = true;
+    api(path, function (data) {
+      if (mine !== boardTicket || activeBoard !== board) return;
+      boardLoading = false;
+      var posts = data.threads || [];
+      renderPosts(el('archivedPosts'), posts, board.channel);
+      if (!posts.length && !boardCursor) el('archivedPosts').appendChild(node('p', 'No archived posts.'));
+      var last = posts[posts.length - 1];
+      boardCursor = last && last.thread_metadata && last.thread_metadata.archive_timestamp;
+      el('morePosts').hidden = !(data.has_more && boardCursor);
+      el('morePosts').disabled = false;
+    }, null, 'GET', function (error) {
+      if (mine !== boardTicket) return;
+      boardLoading = false;
+      el('morePosts').disabled = false;
+      el('boardStatus').textContent = error;
+    });
+  }
+
+  el('refreshBoard').onclick = loadBoard;
+  el('morePosts').onclick = function () { if (activeBoard && boardCursor && !boardLoading) loadArchived(activeBoard, boardTicket); };
+  el('backToBoard').onclick = function () {
+    if (activeBoard) openBoard(activeBoard.channel, activeBoard.guild);
+  };
+  el('newPost').onclick = function () {
+    if (!activeBoard) return;
+    var tags = activeBoard.channel.available_tags || [], select = el('postTag');
+    select.textContent = '';
+    option(select, '', 'No tag');
+    tags.forEach(function (tag) { option(select, tag.id, tag.name); });
+    select.value = '';
+    el('postTagLabel').hidden = !tags.length;
+    el('postForm').hidden = false;
+    el('postTitle').focus();
+  };
+  el('cancelPost').onclick = function () { el('postForm').hidden = true; };
+  el('postForm').onsubmit = function (e) {
+    e.preventDefault();
+    var board = activeBoard, title = el('postTitle').value.trim(), content = el('postContent').value.trim();
+    if (!board || !title || !content) return;
+    var button = e.target.querySelector('button[type="submit"]');
+    if (button.disabled) return;
+    button.disabled = true;
+    var payload = { name: title, message: { content: content, allowed_mentions: allowedRoleMentions(content) } };
+    if (el('postTag').value) payload.applied_tags = [el('postTag').value];
+    api('/channels/' + board.id + '/threads', function (post) {
+      button.disabled = false;
+      if (activeBoard !== board || room) return;
+      el('postTitle').value = el('postContent').value = '';
+      el('postForm').hidden = true;
+      if (!post.id) return;
+      open({ id: post.id, name: post.name || title, guild: board.guild, parentBoard: board.id });
+    }, payload, 'POST', function (error) {
+      button.disabled = false;
+      el('boardStatus').textContent = error;
+    });
+  };
 
   function open(r, messageId) {
     if (editing) finishEdit();
     closeComposePicker();
     navigation++;
     pendingRoom = null;
-    if (me) save('inkcord_last_room', { id: r.id, guild: r.guild || null, user: me.id });
+    if (me) {
+      var savedRoom = { id: r.id, guild: r.guild || null, user: me.id };
+      if (r.parentBoard) { savedRoom.parentBoard = r.parentBoard; savedRoom.name = r.name; }
+      save('inkcord_last_room', savedRoom);
+    }
     if (room) drafts[room.id] = el('message').value;
     room = r;
+    if (!r.parentBoard) activeBoard = null;
+    boardMode(false);
     el('app').className = 'conversation-open';
     renderedMessages = {};
     cursors = [];
@@ -476,7 +662,7 @@
     if (!text) return fragment;
     message = message || {};
     function inline(parent, value) {
-      var tokens = value.split(/(\*\*\*[^\n]+?\*\*\*|\*\*[^\n]+?\*\*|__[^\n]+?__|~~[^\n]+?~~|\|\|[^\n]+?\|\||\*[^*\n]+\*|_[^_\n]+_|`[^`\n]+`|\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s<>]+|<a?:\w+:\d+>|<@!?\d+>|<#\d+>)/u);
+      var tokens = value.split(/(\*\*\*[^\n]+?\*\*\*|\*\*[^\n]+?\*\*|__[^\n]+?__|~~[^\n]+?~~|\|\|[^\n]+?\|\||\*[^*\n]+\*|_[^_\n]+_|`[^`\n]+`|\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s<>]+|<a?:\w+:\d+>|<@&\d+>|<@!?\d+>|<#\d+>|<t:-?\d+(?::[tTdDfFR])?>)/u);
       tokens.forEach(function (part) {
         var match, item;
         if (!part) return;
@@ -500,13 +686,59 @@
           item = node('a', match[1]); item.href = match[2]; item.target = '_blank'; item.rel = 'noopener noreferrer';
         } else if (/^https?:\/\//.test(part)) {
           item = node('a', part); item.href = part; item.target = '_blank'; item.rel = 'noopener noreferrer';
+          var channelLink = /^https?:\/\/(?:www\.)?discord(?:app)?\.com\/channels\/(\d+)\/(\d+)(?:\/\d+)?\/?$/.exec(part);
+          if (channelLink && channelNames[channelLink[2]]) {
+            item.textContent = '#' + channelNames[channelLink[2]];
+            item.className = 'channel-mention';
+          } else if (channelLink) {
+            resolveChannelLink(item, channelLink[1], channelLink[2]);
+          }
         } else if ((match = /^<(a?):(\w+):(\d+)>$/.exec(part))) {
           item = emojiImage(customEmojiUrl(match[3], !!match[1]), ':' + match[2] + ':');
+        } else if ((match = /^<t:(-?\d+)(?::([tTdDfFR]))?>$/.exec(part))) {
+          var date = new Date(Number(match[1]) * 1000);
+          if (isNaN(date.getTime())) item = document.createTextNode(part);
+          else {
+            var style = match[2] || 'f', options = {
+              t: { hour: 'numeric', minute: '2-digit' },
+              T: { hour: 'numeric', minute: '2-digit', second: '2-digit' },
+              d: { year: 'numeric', month: '2-digit', day: '2-digit' },
+              D: { year: 'numeric', month: 'long', day: 'numeric' },
+              f: { year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' },
+              F: { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }
+            };
+            var label;
+            if (style === 'R') {
+              var seconds = Math.round((date.getTime() - Date.now()) / 1000);
+              var units = [['year', 31536000], ['month', 2592000], ['day', 86400], ['hour', 3600], ['minute', 60], ['second', 1]];
+              var unit = units.filter(function (u) { return Math.abs(seconds) >= u[1]; })[0] || units[5];
+              var amount = Math.round(Math.abs(seconds) / unit[1]);
+              label = amount === 0 ? 'now' : seconds < 0 ? amount + ' ' + unit[0] + (amount === 1 ? '' : 's') + ' ago' : 'in ' + amount + ' ' + unit[0] + (amount === 1 ? '' : 's');
+            } else label = date.toLocaleString(undefined, options[style]);
+            item = node('time', label, 'message-timestamp');
+            item.dateTime = date.toISOString(); item.title = date.toLocaleString();
+          }
+        } else if ((match = /^<@&(\d+)>$/.exec(part))) {
+          item = node('span', '@' + (roles[match[1]] || match[1]), 'message-mention');
         } else if ((match = /^<@!?(\d+)>$/.exec(part))) {
           var user = (message.mentions || []).filter(function (u) { return u.id === match[1]; })[0];
-          item = document.createTextNode('@' + (user ? displayName(user) : match[1]));
+          item = node('span', '@' + (user ? displayName(user) : match[1]), 'message-mention');
         } else if ((match = /^<#(\d+)>$/.exec(part))) {
-          item = document.createTextNode('#' + (channelNames[match[1]] || match[1]));
+          item = node('span', '#' + (channelNames[match[1]] || match[1]), 'channel-mention');
+          var channelId = match[1];
+          if (guild && channelNames[channelId]) {
+            item.setAttribute('role', 'button'); item.tabIndex = 0;
+            item.onclick = function () {
+              var currentGuild = guild;
+              if (!currentGuild) return;
+              api('/guilds/' + currentGuild.id + '/channels', function (channels) {
+                if (guild !== currentGuild || !Array.isArray(channels)) return;
+                var channel = channels.filter(function (c) { return c.id === channelId && (c.type === 0 || c.type === 5); })[0];
+                if (channel) open({ id: channel.id, name: '# ' + channel.name, guild: currentGuild.id });
+              });
+            };
+            item.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); item.onclick(); } };
+          }
         } else {
           appendEmojiText(parent, part);
           return;
@@ -545,6 +777,28 @@
       }
     }
     return fragment;
+  }
+
+  function resolveChannelLink(link, guildId, channelId) {
+    if (!guilds.some(function (g) { return g.id === guildId; })) return;
+    if (channelNameLoads[guildId] === true) return;
+    if (channelNameLoads[guildId]) {
+      channelNameLoads[guildId].push({ link: link, id: channelId });
+      return;
+    }
+    channelNameLoads[guildId] = [{ link: link, id: channelId }];
+    api('/guilds/' + guildId + '/channels', function (channels) {
+      var waiting = channelNameLoads[guildId] || [];
+      channelNameLoads[guildId] = true;
+      if (!Array.isArray(channels)) return;
+      channels.forEach(function (c) { if (c.name) channelNames[c.id] = c.name; });
+      waiting.forEach(function (entry) {
+        if (channelNames[entry.id]) {
+          entry.link.textContent = '#' + channelNames[entry.id];
+          entry.link.className = 'channel-mention';
+        }
+      });
+    }, null, 'GET', function () { delete channelNameLoads[guildId]; });
   }
 
   function formattingTools(input) {
@@ -631,7 +885,12 @@
     var width = Math.min(400, Math.max(100, Number(a.width) || 300));
     var ratio = Number(a.width) > 0 && Number(a.height) > 0 ? a.width + ' / ' + a.height : '4 / 3';
     box.style.width = width + 'px';
-    box.style.aspectRatio = ratio;
+    // Older Kindle browsers do not support CSS aspect-ratio.
+    if ('aspectRatio' in box.style) box.style.aspectRatio = ratio;
+    else {
+      var height = Number(a.width) > 0 && Number(a.height) > 0 ? width * Number(a.height) / Number(a.width) : width * 0.75;
+      box.style.height = Math.min(400, Math.max(80, height)) + 'px';
+    }
     function loaded() {
       box.textContent = '';
       var preview = node('button', '', 'image-preview');
@@ -772,24 +1031,28 @@
     var search = node('input');
     search.type = 'search'; search.placeholder = 'Find emoji';
     search.setAttribute('aria-label', 'Find emoji');
-    var category = node('select');
-    category.setAttribute('aria-label', 'Emoji category');
+    var categoriesNav = node('div', '', 'emoji-categories');
+    categoriesNav.setAttribute('aria-label', 'Emoji categories');
     var grid = node('div', '', 'emoji-grid');
+    var layout = node('div', '', 'emoji-layout');
     var unicode = typeof unicodeEmojiData !== 'undefined' ? unicodeEmojiData : [['👍', 'thumbs up', 'Emoji'], ['❤️', 'heart', 'Emoji'], ['😂', 'laugh', 'Emoji']];
-    var emojis = unicode.slice(), matches = [], shown = 0;
+    var emojis = unicode.slice(), matches = [], shown = 0, category = '';
     function categories() {
-      var selected = category.value;
-      category.textContent = '';
+      categoriesNav.textContent = '';
       var names = ['All categories'];
       emojis.forEach(function (item) {
         if (item[2] && names.indexOf(item[2]) < 0) names.push(item[2]);
       });
       names.forEach(function (name, index) {
-        var option = node('option', name);
-        option.value = index ? name : '';
-        category.appendChild(option);
+        var button = node('button', name);
+        var value = index ? name : '';
+        button.type = 'button';
+        button.setAttribute('aria-pressed', String(category === value));
+        button.onclick = function () {
+          category = value; categories(); render();
+        };
+        categoriesNav.appendChild(button);
       });
-      category.value = names.indexOf(selected) >= 0 ? selected : '';
     }
     function more() {
       matches.slice(shown, shown + 160).forEach(function (item) {
@@ -810,7 +1073,7 @@
       grid.textContent = ''; grid.scrollTop = 0; shown = 0;
       var query = search.value.trim().toLowerCase().replace(/^:|:$/g, '');
       matches = emojis.filter(function (item) {
-        return (!category.value || item[2] === category.value) &&
+        return (!category || item[2] === category) &&
           (!query || item[1].toLowerCase().indexOf(query) !== -1 || item[0] === query);
       });
       more();
@@ -819,8 +1082,9 @@
     grid.onscroll = function () {
       if (grid.scrollTop + grid.clientHeight >= grid.scrollHeight - 60 && shown < matches.length) more();
     };
-    search.oninput = render; category.onchange = render;
-    [search, category, grid].forEach(function (n) { element.appendChild(n); });
+    search.oninput = render;
+    layout.appendChild(categoriesNav); layout.appendChild(grid);
+    element.appendChild(search); element.appendChild(layout);
     categories(); render();
     serverEmojiGroups(function (groups) {
       groups.sort(function (a, b) { return a.server.name.localeCompare(b.server.name); });
@@ -867,10 +1131,13 @@
       panel.appendChild(react);
     }
     function picker() {
-      panel.className = 'message-menu reaction-picker';
+      panel.className = 'message-menu reaction-picker emoji-picker';
+      panel.style.left = ''; panel.style.top = '';
+      panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Choose a reaction');
       panel.textContent = '';
       var back = node('button', 'Back', 'message-menu-item');
       back.type = 'button'; back.onclick = function () {
+        panel.setAttribute('role', 'group'); panel.setAttribute('aria-label', 'Message actions');
         actions(); positionMessageMenu(panel, trigger); panel.firstChild.focus();
       };
       panel.appendChild(back);
@@ -882,7 +1149,7 @@
           if (room && room.id === m.channel_id) feed(true);
         }, null, 'PUT', function () { button.disabled = false; });
       }, panel);
-      positionMessageMenu(panel, trigger); picker.search.focus();
+      picker.search.focus();
     }
     trigger.onclick = function () {
       var wasOpen = activeMessageMenu && activeMessageMenu.trigger === trigger;
@@ -1054,6 +1321,14 @@
     setReply(previous.reply);
   }
 
+  function allowedRoleMentions(text) {
+    var roles = [], match, pattern = /<@&(\d+)>/g;
+    while ((match = pattern.exec(text)) && roles.length < 100) {
+      if (roles.indexOf(match[1]) < 0) roles.push(match[1]);
+    }
+    return { parse: [], roles: roles, replied_user: false };
+  }
+
   function saveEdit(text) {
     var current = editing, m = current.message;
     var error = current.error;
@@ -1074,7 +1349,7 @@
       current.content.appendChild(formattedMessage(updated.content, updated));
       current.edited.textContent = '(edited)';
       if (editing === current) finishEdit();
-    }, { content: text }, 'PATCH', function (message) {
+    }, { content: text, allowed_mentions: allowedRoleMentions(text) }, 'PATCH', function (message) {
       sending = false;
       button.disabled = false;
       error.textContent = message;
@@ -1263,7 +1538,7 @@
     sync();
   });
 
-  el('home').onclick = function () { navigation++; pendingRoom = null; showDms(); };
+  el('home').onclick = function () { navigation++; pendingRoom = null; el('app').className = ''; showDms(); };
   el('refreshChat').onclick = function () { feed(); };
   el('older').onclick = function () { if (oldest) { cursors.push(oldest); feed(false, 'top'); } };
   el('newer').onclick = function () { cursors.pop(); feed(); };
@@ -1353,7 +1628,7 @@
     if (!text || !target || sending) return;
     var button = e.target.querySelector('button[type="submit"]');
     var reference = replyTo;
-    var payload = { content: text, allowed_mentions: { parse: [], replied_user: false } };
+    var payload = { content: text, allowed_mentions: allowedRoleMentions(text) };
     if (reference) payload.message_reference = { message_id: reference.id, channel_id: target.id };
     sending = true;
     button.disabled = true;
@@ -1383,7 +1658,10 @@
   setInterval(function () {
     if (!document.hidden && me) loadDms();
   }, 30000);
-  el('settingsButton').onclick = function () { showDialog('settings'); el('dark').focus(); };
+  setInterval(function () {
+    if (!document.hidden && refreshChannels) refreshChannels();
+  }, 30000);
+  el('settingsButton').onclick = function () { showDialog('settings'); el('closeSettings').focus(); };
   function hideToken() {
     el('tokenText').value = '';
     el('tokenStatus').textContent = '';
@@ -1458,6 +1736,9 @@
   document.onkeydown = function (e) {
     if (e.keyCode === 27) {
       if (!el('imageViewer').hidden) { closeDialog('imageViewer'); return; }
+      if (!el('composePicker').hidden) {
+        closeComposePicker(); el('composeEmoji').focus(); return;
+      }
       if (activeMessageMenu) {
         var trigger = activeMessageMenu.trigger;
         closeMessageMenu();
@@ -1490,7 +1771,10 @@
       closeComposePicker();
     });
     panel.textContent = '';
-    panel.appendChild(picker.element);
+    var close = node('button', 'Close emoji picker', 'emoji-close');
+    close.type = 'button'; close.onclick = function () { closeComposePicker(); el('composeEmoji').focus(); };
+    panel.appendChild(close); panel.appendChild(picker.element);
+    panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Choose emoji');
     panel.hidden = false;
     el('composeEmoji').setAttribute('aria-expanded', 'true');
     picker.search.focus();
@@ -1517,6 +1801,7 @@
   api('/users/@me', function (u) {
     me = u;
     dmRead = load('inkcord_dm_read_' + u.id, {});
+    channelRead = load('inkcord_channel_read_' + u.id, {});
     if (pendingRoom && pendingRoom.user !== me.id) pendingRoom = null;
     restoreGuild(); feed(); loadDms();
   });

@@ -17,6 +17,16 @@ function openPicker(ui) {
   const panel = ui.el('composePicker');
   return { search: find(panel, n => n.tag === 'input'), grid: find(panel, n => n.className === 'emoji-grid') };
 }
+
+test('emoji categories use side navigation buttons', () => {
+  const ui = server(false);
+  const { grid } = openPicker(ui);
+  const panel = ui.el('composePicker');
+  const categories = find(panel, n => n.className === 'emoji-categories');
+  assert.ok(categories.children.every(n => n.tag === 'button'));
+  categories.children.find(n => n.textContent === 'Food & Drink').onclick();
+  assert.equal(grid.children[0].title, 'grapes');
+});
 test('non-Nitro accounts see only the current server emotes and can insert one', () => {
   const ui = server(false);
   const { search, grid } = openPicker(ui);

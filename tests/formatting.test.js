@@ -28,7 +28,7 @@ const rendering = source.slice(source.indexOf('  function appendEmbeds('), sourc
   source.slice(source.indexOf('\n  function appendAttachments('), source.indexOf('\n  function draw(')) +
   source.slice(source.indexOf('\n  function draw('), source.indexOf('\n  function editor('));
 const context = {
-  document, Date, isNaN, emojiArtNames: require('../public/emoji-art-data.js'), roles: {}, channelNames: { '123': 'general' }, prefs: { media: 'links' },
+  document, Date, isNaN, guild: null, editing: null, emojiArtNames: require('../public/emoji-art-data.js'), roles: { '379224576821035018': 'Members' }, channelNames: { '123': 'general' }, prefs: { media: 'links' },
   node: (tag, text, cls) => Object.assign(new Element(tag, text), { className: cls }),
   displayName: user => user && (user.global_name || user.username) || 'Unknown',
   avatar: () => new Element('avatar'), profile() {}, el: () => new Element('feed')
@@ -69,6 +69,13 @@ test('formats markup, links, mentions and blocks', () => {
   });
   for (const tag of ['blockquote', 'strong', 'a']) assert.ok(tags(result).includes(tag));
   assert.match(result.textContent, /#general @Alex/);
+});
+
+test('formats Discord timestamps, role mentions and channel links', () => {
+  const result = context.formattedMessage('<t:1798684200:F> – <t:1799251140:F> <@&379224576821035018> https://discord.com/channels/1/123');
+  assert.equal(tags(result).filter(tag => tag === 'time').length, 2);
+  assert.match(result.textContent, /@Members #general/);
+  assert.ok(!result.textContent.includes('discord.com'));
 });
 
 test('renders welcome notices without requiring content', () => {

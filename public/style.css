@@ -399,5 +399,236 @@ body.dark { background: #2b2d33; color: #eee; }
   .profile-sheet { grid-template-columns: 1fr; }
 }
 
-.rail-label, .back-to-directory, .setting-choices { display: none; }
+/* Use percentage positioning and scrolling on older Kindle browsers. */
+#settings {
+  top: 5%;
+  transform: none;
+  max-height: 90%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.image-viewer {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: block;
+  overflow: auto;
+  text-align: center;
+  background: #0009;
+  -webkit-overflow-scrolling: touch;
+}
+.image-viewer-content {
+  display: inline-block;
+  margin: 5% auto;
+  max-width: 95%;
+  max-height: none;
+  vertical-align: top;
+}
+.image-viewer-content img {
+  max-width: 100%;
+  max-height: 600px;
+  max-width: 85vw;
+  max-height: 75vh;
+  width: auto;
+  height: auto;
+}
 
+/* Leave a gap between the top-edge selection marker and each server tile. */
+#rail { --rail-color: #d9dbe1; --marker-color: #4752c4; }
+.dark #rail { --rail-color: #17181c; --marker-color: #eee; }
+#rail #home, #rail #settingsButton { top: 10px; }
+.server-strip { padding-top: 10px; min-height: 74px; }
+#rail .server { border-radius: 14px; }
+#rail .server img { border-radius: inherit; }
+#rail .server.no-image { background: var(--rail-color); color: inherit; }
+#rail .server.on::before {
+  content: '';
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 44px;
+  height: 5px;
+  border-radius: 0 0 5px 5px;
+  background: var(--marker-color);
+  pointer-events: none;
+}
+
+/* Keep the unread mark on the sidebar edge without moving channel text. */
+.channel-entry { position: relative; }
+.channel-entry.has-channel-unread::before {
+  content: '';
+  position: absolute;
+  left: -10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 12px;
+  border-radius: 0 3px 3px 0;
+  background: #4752c4;
+  pointer-events: none;
+}
+.dark .channel-entry.has-channel-unread::before { background: #eee; }
+
+/* Transparent pixels in server artwork show the top bar through the tile. */
+#rail .server.has-image {
+  background: var(--rail-color);
+  border-radius: 14px;
+}
+#rail .server.has-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: contain;
+}
+
+
+/* Full-screen emoji selection with touch-friendly category navigation. */
+#composePicker, .message-menu.reaction-picker {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 12px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  z-index: 20;
+  background: #fff;
+  color: #111;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.dark #composePicker, .dark .message-menu.reaction-picker {
+  background: #212328;
+  color: #eee;
+}
+.emoji-close, .reaction-picker > .message-menu-item {
+  align-self: flex-end;
+  width: auto;
+  flex: none;
+  min-height: 48px;
+  margin-bottom: 8px;
+}
+.emoji-picker {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+.emoji-picker input { flex: none; margin-bottom: 10px; }
+.emoji-layout {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: 10px;
+}
+.emoji-categories {
+  flex: 0 0 30%;
+  max-width: 190px;
+  overflow-y: auto;
+  border-right: 1px solid #8888;
+  padding-right: 8px;
+}
+.emoji-categories button {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  text-align: left;
+  margin-bottom: 4px;
+  overflow-wrap: anywhere;
+}
+.emoji-categories button[aria-pressed="true"] {
+  border: 2px solid #737edb;
+  font-weight: bold;
+}
+.emoji-layout .emoji-grid {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  max-height: none;
+  margin: 0;
+  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+  align-content: start;
+  overflow-y: auto;
+}
+.emoji-layout .emoji-grid button { min-height: 48px; }
+.message-mention, .channel-mention, .message-timestamp {
+  background: #737edb30;
+  border-radius: 4px;
+  padding: 1px 3px;
+}
+.channel-mention[role="button"] { cursor: pointer; text-decoration: underline; }
+.message-timestamp { font-size: inherit; opacity: 1; }
+
+/* Post boards use a single scrolling column, including on e-ink screens. */
+#postBoard {
+  flex: 1 1 auto !important;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 8px 16px 0;
+  -webkit-overflow-scrolling: touch;
+}
+#boardTopic, .board-post { overflow-wrap: break-word; word-wrap: break-word; }
+.board-actions { margin-bottom: 12px; }
+.board-actions button, #postForm button { margin: 0 6px 6px 0; }
+.post-list { margin-bottom: 18px; }
+.board-post {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin-bottom: 8px;
+  padding: 10px;
+  text-align: left;
+  border: 1px solid currentColor;
+  background: transparent;
+}
+.board-post strong, .board-meta { display: block; }
+.board-meta { font-size: .85em; margin-top: 4px; }
+#postForm { border: 1px solid currentColor; padding: 10px; margin-bottom: 12px; }
+#postForm label { display: block; margin-bottom: 8px; }
+#postForm input, #postForm select, #postForm textarea {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  padding: 8px;
+}
+#backToBoard { text-align: left; margin-bottom: 8px; }
+@media (max-width: 700px) {
+  #sidebar, #sidebar.sidebar-is-collapsed { width: 100%; padding: 12px; }
+  #chat { display: none; }
+  #app.conversation-open #sidebar { display: none; }
+  #app.conversation-open #chat { display: flex; left: 0; }
+  .back-to-directory { display: block; width: 100%; margin-bottom: 8px; text-align: left; }
+  #composer { max-height: 52%; overflow-y: auto; }
+  #backToBoard { width: 100%; min-height: 48px; }
+  .board-actions button, #postForm button { display: block; width: 100%; min-height: 48px; }
+  .board-post { min-height: 52px; }
+}
+
+/* Kindle-sized portrait screens keep navigation and reading on separate pages. */
+@media screen and (max-width: 900px) and (orientation: portrait) {
+  #sidebar, #sidebar.sidebar-is-collapsed { width: 100%; padding: 12px; }
+  #chat { display: none; }
+  #app.conversation-open #sidebar { display: none; }
+  #app.conversation-open #chat { display: flex; left: 0; }
+  .back-to-directory { display: block; width: 100%; margin-bottom: 8px; text-align: left; }
+  #composer { max-height: 52%; overflow-y: auto; }
+  #backToBoard, .board-actions button, #postForm button { min-height: 48px; }
+  .profile-sheet { grid-template-columns: 1fr; }
+}

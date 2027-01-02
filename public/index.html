@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Inkcord</title>
   <link rel="icon" type="image/svg+xml" href="icon.svg">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=forum-1">
 </head>
 <body>
   <div id="app">
@@ -29,6 +29,27 @@
         <button id="refreshScreen">Refresh screen</button>
       </div>
       <p id="status" role="status"></p>
+      <button id="backToBoard" type="button" hidden>‹ Post board</button>
+      <section id="postBoard" hidden aria-label="Post board">
+        <p id="boardTopic"></p>
+        <div class="board-actions">
+          <button id="newPost" type="button">New post</button>
+          <button id="refreshBoard" type="button">Refresh posts</button>
+        </div>
+        <form id="postForm" hidden>
+          <label>Post title <input id="postTitle" maxlength="100" required></label>
+          <label>Message <textarea id="postContent" rows="5" maxlength="2000" required></textarea></label>
+          <label id="postTagLabel" hidden>Tag <select id="postTag"></select></label>
+          <button type="submit">Publish post</button>
+          <button id="cancelPost" type="button">Cancel</button>
+        </form>
+        <p id="boardStatus" role="status"></p>
+        <h3>Active posts</h3>
+        <div id="activePosts" class="post-list"></div>
+        <h3>Archived posts</h3>
+        <div id="archivedPosts" class="post-list"></div>
+        <button id="morePosts" type="button" hidden>More archived posts</button>
+      </section>
       <div id="feed">
         <div class="message-page-control" id="olderControl" hidden>
           <button id="older" type="button">Load more messages</button>
@@ -88,6 +109,6 @@
   <div id="flash" aria-hidden="true"></div>
   <script src="emoji-data.js"></script>
   <script src="emoji-art-data.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=forum-1"></script>
 </body>
 </html>

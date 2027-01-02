@@ -15,6 +15,16 @@ function openMessage() {
   return { ...s, action: label => find(s.el('feed'), e => e.textContent === label && e.tag === 'button') };
 }
 
+test('sending an explicit role mention permits that role notification', () => {
+  const s = openMessage();
+  s.el('message').value = 'Hello <@&379224576821035018>';
+  s.el('composer').onsubmit({ preventDefault() {}, target: s.el('composer') });
+  const sent = s.respond('/channels/10/messages', { id: '12' });
+  assert.deepEqual(JSON.parse(sent.body).allowed_mentions, {
+    parse: [], roles: ['379224576821035018'], replied_user: false
+  });
+});
+
 test('reply sends a reference and editing updates the original', () => {
   const s = openMessage();
   s.action('Reply').onclick();

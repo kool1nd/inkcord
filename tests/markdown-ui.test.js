@@ -112,12 +112,14 @@ test('reaction picker searches by category and loads additional rows', () => {
   controls.firstChild.onclick();
   const panel = controls.children[1];
   panel.children.find(b => b.text === 'React').onclick();
-  const [, search, category, grid] = panel.children;
+  const search = panel.children.find(e => e.tag === 'input');
+  const layout = panel.children.find(e => e.className === 'emoji-layout');
+  const [categories, grid] = layout.children;
   assert.equal(grid.children.length, 160);
   grid.scrollTop = 500; grid.clientHeight = 200; grid.scrollHeight = 700;
   grid.onscroll();
   assert.equal(grid.children.length, 320);
-  category.value = 'Food & Drink'; category.onchange();
+  categories.children.find(e => e.text === 'Food & Drink').onclick();
   search.value = 'pizza'; search.oninput();
   assert.equal(grid.children.length, 1);
   grid.firstChild.onclick();

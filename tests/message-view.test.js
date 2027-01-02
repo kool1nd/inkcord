@@ -5,7 +5,7 @@ const vm = require('node:vm');
 
 function setup() {
   class Element {
-    constructor(tag) { this.tag = tag; this.children = []; this.value = ''; this.textContent = ''; this.style = {}; }
+    constructor(tag) { this.tag = tag; this.children = []; this.value = ''; this.textContent = ''; this.style = {}; this.classList = { add() {}, remove() {} }; }
     appendChild(child) { this.children.push(child); return child; }
     get firstChild() { return this.children[0]; }
     set textContent(value) { this.text = value; this.children = []; }
@@ -153,7 +153,7 @@ test('orders DMs by latest message and exposes reactions in the message menu', (
   assert.equal(panel.hidden, false);
   assert.deepEqual(panel.children.map(c => c.textContent), ['Edit', 'Reply', 'Forward', 'React']);
   panel.children[3].onclick();
-  const grid = panel.children.at(-1);
+  const grid = panel.children.find(c => c.className === 'emoji-layout').children.find(c => c.className === 'emoji-grid');
   grid.children[0].onclick();
   const reaction = s.respond('/channels/20/messages/30/reactions/' + encodeURIComponent('👍') + '/@me', {});
   assert.equal(reaction.method, 'PUT');
