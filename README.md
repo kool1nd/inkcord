@@ -10,7 +10,7 @@
 
 ---
 
-Live Site: [inkcord.onrender.com](inkcord.onrender.com) (free plan)
+Live Site: [inkcord.onrender.com](inkcord.onrender.com) (free plan, build command is npm install and start command is npm start)
 
 ---
 
